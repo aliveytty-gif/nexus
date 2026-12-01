@@ -34,6 +34,9 @@
 .memory input { margin-top: 3px; }
 .memory textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px; color: var(--foreground); resize: vertical; }
 .memory button { justify-self: start; }
+.preference { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.preference p { color: var(--muted); font-size: .82rem; }
+.preference strong { color: var(--foreground); font-weight: 600; }
 .markdown :global(.katex-display) { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 5px 0; }
 @media (max-width: 760px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }

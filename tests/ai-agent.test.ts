@@ -269,6 +269,7 @@ describe("configuration, budgets and tools", () => {
           const body = JSON.parse(String(options?.body));
           if (modelCalls === 1) {
             assert.equal(body.tool_choice.function.name, "researchTopic");
+            assert.deepEqual(body.tools.map((item: { function: { name: string } }) => item.function.name), ["researchTopic"]);
             return toolCallReply([{ name: "researchTopic", args: { topic: "topic", queries: ["first query", "second query", "third query"] } }]);
           }
           if (modelCalls === 2) {

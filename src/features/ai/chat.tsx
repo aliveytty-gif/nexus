@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, Check, Copy, Globe, LoaderCircle, Plus, RotateCcw, Send, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
 import { AiAnswer } from "./answer";
+import { appendPreference, suggestPreference } from "./adaptation";
 import { consumeAgentStream } from "./agent/stream";
 import { validSources, type Action, type AgentMode, type AgentRequest, type Source } from "./agent/contracts";
 import type { AiTurn } from "../../types/ai-database";
@@ -38,6 +39,8 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
   const [copied, setCopied] = useState<string | null>(null);
   const [showLatest, setShowLatest] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryLoaded, setMemoryLoaded] = useState(false);
+  const [memoryAttempt, setMemoryAttempt] = useState(0);
   const [memoryEnabled, setMemoryEnabled] = useState(false);
   const [memoryContent, setMemoryContent] = useState("");
   const [memoryConsent, setMemoryConsent] = useState(false);
@@ -47,17 +50,25 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
   const uncertain = useRef<AgentRequest | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const memoryInput = useRef<HTMLTextAreaElement>(null);
+  const focusMemory = useRef(false);
   const stickToBottom = useRef(true);
   const selection = useRef(0);
 
   useEffect(() => {
     const abort = new AbortController();
     api<{ threads: Thread[] }>("/api/ai/history", { signal: abort.signal }).then((data) => setThreads(data.threads)).catch((e) => { if (!abort.signal.aborted) setError(describeError(e)); });
-    api<{ enabled: boolean; content: string }>("/api/ai/memory", { signal: abort.signal }).then((data) => {
-      setMemoryEnabled(data.enabled); setMemoryConsent(data.enabled); setMemoryContent(data.content);
-    }).catch(() => {});
     return () => { abort.abort(); controller.current?.abort(); };
   }, []);
+  useEffect(() => {
+    const abort = new AbortController();
+    api<{ enabled: boolean; content: string }>("/api/ai/memory", { signal: abort.signal }).then((data) => {
+      if (abort.signal.aborted) return;
+      setMemoryEnabled(data.enabled); setMemoryConsent(data.enabled); setMemoryContent(data.content);
+      setMemoryLoaded(true);
+    }).catch((e) => { if (!abort.signal.aborted) setMemoryStatus(describeError(e)); });
+    return () => abort.abort();
+  }, [memoryAttempt]);
   useEffect(() => {
     const update = () => { stickToBottom.current = !bottom.current || bottom.current.getBoundingClientRect().top <= window.innerHeight + 140; setShowLatest(!stickToBottom.current); };
     window.addEventListener("scroll", update, { passive: true }); window.addEventListener("resize", update);
@@ -70,6 +81,23 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(null), 2200); return () => clearTimeout(timer);
   }, [copied]);
+  useEffect(() => {
+    if (!memoryOpen || !focusMemory.current) return;
+    focusMemory.current = false;
+    memoryInput.current?.focus();
+  }, [memoryOpen, memoryContent]);
+
+  const preference = memoryLoaded && !pending && !loading ? suggestPreference(turns) : null;
+  const memoryDraft = preference ? appendPreference(memoryContent, preference.note) : null;
+  function reviewPreference() {
+    if (!memoryDraft || memorySaving) return;
+    focusMemory.current = true;
+    setMemoryOpen(true);
+    setMemoryEnabled(true);
+    setMemoryContent(memoryDraft);
+    setMemoryConsent(false);
+    setMemoryStatus("Проверь предложенное правило перед сохранением.");
+  }
 
   async function refreshThreads() {
     const data = await api<{ threads: Thread[] }>("/api/ai/history"); setThreads(data.threads);
@@ -95,7 +123,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
     catch (e) { setError(describeError(e)); }
   }
   async function saveMemory(event: FormEvent) {
-    event.preventDefault(); if (memorySaving) return; setMemorySaving(true); setMemoryStatus("");
+    event.preventDefault(); if (memorySaving || !memoryLoaded || (memoryEnabled && !memoryConsent)) return; setMemorySaving(true); setMemoryStatus("");
     try {
       const data = await api<{ enabled: boolean; content: string }>("/api/ai/memory", { method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: memoryEnabled, content: memoryContent, consent: memoryConsent }) });
@@ -166,13 +194,15 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
       </div>
     </header>
     {memoryOpen && <form className={`card ${styles.memory}`} onSubmit={saveMemory}>
-      <h2>Что учитывать в ответах</h2><p>Укажи предметы, учебную цель или удобный формат. AI сохраняет только текст, который ты здесь введёшь.</p>
-      <label><input type="checkbox" checked={memoryEnabled} onChange={(e) => setMemoryEnabled(e.target.checked)} /> Использовать долгосрочную память</label>
-      <textarea aria-label="Текст памяти" rows={3} maxLength={2000} value={memoryContent} disabled={!memoryEnabled || memorySaving} onChange={(e) => setMemoryContent(e.target.value)} placeholder="Например: изучаю Python с нуля, предпочитаю короткие примеры" />
-      {memoryEnabled && <label><input type="checkbox" checked={memoryConsent} onChange={(e) => setMemoryConsent(e.target.checked)} /> Разрешаю сохранить этот текст в моём аккаунте и передавать его AI-модели в следующих диалогах.</label>}
+      <h2>Что учитывать в ответах</h2><p>Укажи предметы, учебную цель или удобный формат. В память попадает только текст, который ты здесь сохранишь.</p>
+      <label><input type="checkbox" checked={memoryEnabled} disabled={!memoryLoaded || memorySaving} onChange={(e) => setMemoryEnabled(e.target.checked)} /> Использовать долгосрочную память</label>
+      <textarea aria-label="Текст памяти" ref={memoryInput} rows={3} maxLength={2000} value={memoryContent} disabled={!memoryLoaded || !memoryEnabled || memorySaving} onChange={(e) => { setMemoryContent(e.target.value); setMemoryConsent(false); }} placeholder="Например: изучаю Python с нуля, предпочитаю короткие примеры" />
+      {memoryEnabled && <label><input type="checkbox" checked={memoryConsent} disabled={memorySaving} onChange={(e) => setMemoryConsent(e.target.checked)} /> Разрешаю сохранить этот текст в моём аккаунте и передавать его AI-модели в следующих диалогах.</label>}
       <p>Выключение и сохранение удалит текст памяти. История диалогов удаляется отдельно.</p>
-      <button className="button button-secondary" disabled={memorySaving || (memoryEnabled && !memoryConsent)}>{memorySaving ? "Сохранение…" : "Сохранить настройки"}</button>
+      <button className="button button-secondary" disabled={!memoryLoaded || memorySaving || (memoryEnabled && !memoryConsent)}>{memorySaving ? "Сохранение…" : "Сохранить настройки"}</button>
       {memoryStatus && <p role="status">{memoryStatus}</p>}
+      {!memoryLoaded && memoryStatus && <button className="button button-secondary" type="button" onClick={() => { setMemoryStatus(""); setMemoryAttempt((n) => n + 1); }}>Загрузить ещё раз</button>}
+      {!memoryLoaded && !memoryStatus && <p role="status">Загружаю память…</p>}
     </form>}
     <div className={styles.workspace}>
       <aside className={styles.sidebar} aria-label="История диалогов">
@@ -218,6 +248,10 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
           {pending && <p className={styles.generating} role="status"><LoaderCircle className={styles.spinner} size={16} /> {status || "Готовлю ответ…"}</p>}
           <div ref={bottom} />
         </div>
+        {preference && memoryDraft && <div className={styles.preference}>
+          <p>Запомнить для следующих диалогов? <strong>{preference.note}</strong></p>
+          <button type="button" className={styles.copy} disabled={memorySaving} onClick={reviewPreference}>Посмотреть и сохранить</button>
+        </div>}
         {turns.at(-1)?.answer && !pending && <div className={styles.followups}>{["Объясни проще", "Проверь выводы и ограничения", "Дай практическое задание"].map((s) => <button type="button" key={s} onClick={() => { setDraft(s); input.current?.focus(); }}>{s}</button>)}</div>}
         {showLatest && <button className={styles.latest} type="button" onClick={() => { stickToBottom.current = true; bottom.current?.scrollIntoView({ behavior: "instant", block: "end" }); }}><ArrowDown size={14} /> К последнему ответу</button>}
         <form className={styles.composer} onSubmit={(e) => {
