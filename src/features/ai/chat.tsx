@@ -220,7 +220,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
         {loading && <p role="status">Загружаю диалог…</p>}
         <div className={styles.conversation} aria-label="Диалог с NEXUS AI" aria-busy={pending || loading}>
           {!turns.length && <div className={styles.welcome}><span className={styles.sparkle}><Sparkles size={28} /></span><h2>Что разберём сегодня?</h2><p>От первого объяснения до плана, который можно выполнить.</p>
-            <div className={styles.suggestions}>{["Составь план изучения Python на месяц: 2 часа в день", "Помоги найти ошибку в коде", "Объясни тему и проверь, как я её понял"].map((s) => <button type="button" key={s} onClick={() => { setDraft(s); input.current?.focus(); }}>{s}</button>)}</div>
+            <div className={styles.suggestions}>{["Составь план изучения Python на месяц: 2 часа в день", "Помоги написать пост для поиска ребят в музыкальный проект", "Объясни тему и проверь, как я её понял"].map((s) => <button type="button" key={s} onClick={() => { setDraft(s); input.current?.focus(); }}>{s}</button>)}</div>
           </div>}
           {turns.map((turn, index) => {
             const current = live?.turnId === turn.id ? live : null;
