@@ -149,3 +149,7 @@
   .copy, .codeCopy, .latest { min-height: 44px; } .answerActions { gap: 0 7px; }
   .latest { right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
+
+.sparkle,.thinkingOrb{position:relative;background:radial-gradient(circle at 30% 25%,#e1d8ff,#8272dc 50%,#30254c);box-shadow:0 0 24px #9c87ff65,inset 0 0 9px #fff5;border-radius:50%}.thinkingOrb{display:inline-block;width:18px;height:18px;flex-shrink:0}.sparkle svg{color:#fff}.answer{border-color:#8f82c735}.modes button[aria-pressed=true]{box-shadow:0 0 16px #a699ff20}.composer{border-color:#aaa0ed55}
+@keyframes corePulse{50%{scale:1.12;box-shadow:0 0 35px #ac91ff80}}
+@media(prefers-reduced-motion:no-preference){.sparkle{animation:corePulse 4s ease-in-out infinite}.sparkle[data-thinking=true],.thinkingOrb{animation:corePulse 1s ease-in-out infinite}}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { NexusCore } from "@/components/nexus-core";
 import {
   ArrowUpRight,
   BookOpen,
@@ -38,16 +38,7 @@ export default async function HomePage() {
       </header>
       <main id="main">
         <section>
-          <div className={styles.artwork}>
-            <Image
-              src="/nexus-artwork.png"
-              alt="NEXUS — твой колледж в одном пространстве"
-              fill
-              priority
-              sizes="(max-width: 1200px) 100vw, 1200px"
-              className={styles.artworkImage}
-            />
-          </div>
+          <NexusCore />
           <div className={styles.introduction}>
             <div>
               <span className={styles.eyebrow}>

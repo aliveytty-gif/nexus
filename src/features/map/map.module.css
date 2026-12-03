@@ -70,3 +70,6 @@
   .focusRoom { top: 40px; bottom: auto; left: 10px; font-size: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { .room polygon { transition: none; } }
+
+.canvasWrap{box-shadow:inset 0 1px #ffffff12,0 20px 50px #0004;border-color:#9b98ff44}.floorButtons button[aria-pressed="true"]{box-shadow:0 0 18px #9894ff35}.selected polygon{filter:drop-shadow(0 0 4px #a4a0ff)}
+@media(prefers-reduced-motion:no-preference){.room polygon,.floorButtons button{transition:fill .2s,stroke .2s,background .2s}.selectionDot{animation:mapPulse 2s ease-in-out infinite}@keyframes mapPulse{50%{opacity:.55}}}
