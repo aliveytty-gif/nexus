@@ -1,3 +1,4 @@
+import { WorldHeading } from "@/components/world-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
@@ -28,7 +29,7 @@ export default async function MusicPage({ searchParams }: {
   const totalPages = Math.max(1, Math.ceil((result?.count ?? 0) / TRACKS_PER_PAGE));
 
   return <>
-    <div className="page-heading"><div><h1>Музыка</h1><p>Твои записи и плейлисты.</p></div></div>
+    <WorldHeading world="music" title="Музыка" description="Твои записи, плейлисты и собственный ритм." />
     <nav className="section-tabs" aria-label="Разделы музыки">
       {[["mine", "Мои аудио"], ["all", "Все аудио"], ["playlists", "Плейлисты"]].map(([key, label]) =>
         <Link key={key} className={`button button-secondary${tab === key ? " active" : ""}`}
@@ -49,11 +50,11 @@ export default async function MusicPage({ searchParams }: {
         <p className="muted">Этот плейлист виден только тебе.</p>
         <Link className="text-link" href="/music?tab=all">Выбрать треки →</Link>
       </div>}
-      {result?.tracks.map((track) => <article key={track.id} className="card form-stack">
-        <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+      {result?.tracks.map((track) => <article key={track.id} className="card form-stack world-track">
+        <div className="world-track-title"><span className="world-record" aria-hidden="true"/><div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <h2>{track.title}</h2>
           {track.artist && <p className="muted">{track.artist}</p>}
-        </div>
+        </div></div>
         {track.url ? <AudioPlayer src={track.url} title={track.title} /> :
           <p className="muted">Аудио недоступно. Обнови страницу и попробуй снова.</p>}
         <TrackPlaylistForm trackId={track.id} playlists={playlists} playlistId={playlistId} />

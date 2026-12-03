@@ -73,3 +73,5 @@
 
 .canvasWrap{box-shadow:inset 0 1px #ffffff12,0 20px 50px #0004;border-color:#9b98ff44}.floorButtons button[aria-pressed="true"]{box-shadow:0 0 18px #9894ff35}.selected polygon{filter:drop-shadow(0 0 4px #a4a0ff)}
 @media(prefers-reduced-motion:no-preference){.room polygon,.floorButtons button{transition:fill .2s,stroke .2s,background .2s}.selectionDot{animation:mapPulse 2s ease-in-out infinite}@keyframes mapPulse{50%{opacity:.55}}}
+
+.canvasWrap{border-radius:24px;background:linear-gradient(140deg,#182637,#101622)}.canvas{background-image:linear-gradient(#8bc7e40c 1px,transparent 1px),linear-gradient(90deg,#8bc7e40c 1px,transparent 1px);background-size:24px 24px}.floorButtons button{border-radius:14px}.floorButtons button[aria-pressed=true]{border-color:#8fcee8;color:#c4ecff}.roomCard,.routeCard{border-radius:22px}.searchBox{border-radius:18px}

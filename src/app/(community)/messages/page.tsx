@@ -1,3 +1,4 @@
+import { WorldHeading } from "@/components/world-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessagesSquare, Plus } from "lucide-react";
@@ -36,10 +37,9 @@ export default async function MessagesPage({ searchParams }: {
   const name = isGroup ? selected.title ?? "Беседа" : participant ? displayName(participant) : "Участник недоступен";
   return (
     <div>
-      <header className={styles.heading}>
-        <div><h1>Сообщения</h1><p className="muted">Разговоры с людьми твоего колледжа.</p></div>
-        <div className={styles.groupActions}>{invitationInbox.available && <Link href="/messages?new=group" className="button button-secondary"><Plus size={16} aria-hidden="true" /> Беседа</Link>}<RefreshMessagesButton /></div>
-      </header>
+      <WorldHeading world="messages" title="Сообщения" description={`Твоё пространство общения · диалогов: ${conversations.length}`}>
+        {invitationInbox.available && <Link href="/messages?new=group" className="button button-secondary"><Plus size={16} aria-hidden="true" /> Беседа</Link>}<RefreshMessagesButton />
+      </WorldHeading>
       {invitationInbox.invitations.length > 0 && <section className={`card ${styles.invitations}`} aria-labelledby="group-invitations-title">
         <h2 id="group-invitations-title">Приглашения в беседы</h2>
         <p className="muted small">После вступления доступна вся история беседы. Показаны последние 50 приглашений.</p>
