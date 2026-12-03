@@ -118,3 +118,7 @@
 
 .invitations { display: grid; gap: 10px; padding: 18px; margin-bottom: 20px; min-width: 0; }
 .invitations h2 { font-size: 1rem; }
+
+.message{border-radius:18px}.mine{background:linear-gradient(135deg,#35315b,#262b49);border-color:#958aff55}.persistentAudio{background:#151525f2;border-color:#a6a2ff55;backdrop-filter:blur(14px);box-shadow:0 8px 40px #0007}.audioButton{box-shadow:0 0 18px #a69aff30}.audioSeek{accent-color:#b8aaff}
+@keyframes messageArrival{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){.message{animation:messageArrival .2s ease-out}.audioButton{transition:transform .2s}.audioButton:hover{transform:scale(1.07)}}

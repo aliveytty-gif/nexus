@@ -1468,3 +1468,17 @@ pre code {
     font-size: 1.7rem;
   }
 }
+
+/* NEXUS Living Universe — shared visual system */
+:root{--surface:#121321;--border:#34354b;--primary:#a3a5ff;--primary-hover:#d4cbff;--muted:#a9adc3}
+body{background:radial-gradient(ellipse at 90% 0%,#25203e 0,transparent 45%),radial-gradient(ellipse at 0% 85%,#15182b 0,transparent 40%),var(--background);background-attachment:fixed}
+.card{background:linear-gradient(145deg,#191a2a,#11131f 70%);border-radius:20px;box-shadow:inset 0 1px #ffffff0d,0 16px 42px #0003}
+.app-header{background:#0d0e18e8;backdrop-filter:blur(16px)}
+.nav-link{border-radius:14px;position:relative}.nav-link.active{background:linear-gradient(110deg,#8587ff28,#c2a3ff0b);box-shadow:inset 0 0 0 1px #aaa9ff38}.nav-link.active .nav-icon{color:#d5c9ff;filter:drop-shadow(0 0 7px #9b8bff)}
+.button-primary{background:linear-gradient(120deg,#ddd9ff,#a5a4ff 55%,#c9a9f6);border-color:#d5caff;box-shadow:0 4px 24px #9390ff26,inset 0 1px #ffffff80}
+.input:focus{border-color:#a9a7ff;box-shadow:0 0 0 3px #a9a7ff19}
+.post-card:hover{border-color:#777ba65c}.profile-cover:not(.profile-cover-custom){background:radial-gradient(ellipse at 25% 35%,#9c84e955,transparent 60%),linear-gradient(120deg,#16182e,#423061,#141c34);background-size:150% 150%}.profile-interests .tag{border:1px solid #a8a7ff30;background:linear-gradient(135deg,#242641,#222038);border-radius:999px}.profile-topline .avatar{box-shadow:0 0 0 4px #141523,0 0 30px #a39aff44}
+@keyframes nexus-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nexus-cover{50%{background-position:100% 70%}}
+@media(prefers-reduced-motion:no-preference){.nav-link,.nav-icon,.button,.post-card,.tag{transition:transform .18s ease,background .18s,border-color .18s,box-shadow .18s}.nav-link:hover .nav-icon{transform:scale(1.13)}.button:active:not(:disabled){transform:scale(.97)}.content>.page-heading,.post-card{animation:nexus-enter .28s ease-out}.profile-cover:not(.profile-cover-custom){animation:nexus-cover 14s ease-in-out infinite}.profile-interests .tag:hover{transform:translateY(-2px);box-shadow:0 3px 14px #a29aff25}}
+@media(max-width:600px){.card{border-radius:16px}body{background-attachment:scroll}}
