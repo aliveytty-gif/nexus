@@ -22,7 +22,7 @@ export default async function CommunityLayout({
   const name = displayName(profile);
   return (
     <PersistentAudioProvider key={user.id}>
-    <div className="app-shell">
+    <div className="app-shell pulse-shell"><div className="pulse-ambient" aria-hidden="true"><i /><i /></div>
       <header className="app-header">
         <div className="app-header-inner">
           <div className="row">
@@ -52,7 +52,7 @@ export default async function CommunityLayout({
       </header>
       <div className="app-grid">
         <aside className="sidebar">
-          <p className="eyebrow sidebar-label">Сообщество</p>
+          <p className="eyebrow sidebar-label">Пространство</p>
           <Navigation username={profile.username} />
           <div className="sidebar-footer">
             <p className="sidebar-note">
@@ -60,7 +60,7 @@ export default async function CommunityLayout({
               <br />
               Один колледж.
             </p>
-            <p className="sidebar-note">NEXUS · Первая версия</p>
+            <p className="sidebar-note">NEXUS / LIVING UNIVERSE</p>
           </div>
         </aside>
         <main id="main" className="content">
