@@ -15,7 +15,6 @@ import { getProfileByUsername } from "@/features/profiles/data";
 import { Avatar } from "@/components/ui/avatar";
 import { Notice } from "@/components/ui/notice";
 import { StartConversationButton } from "@/features/messages/forms";
-import { getFriendships } from "@/features/profiles/friendships";
 import { FriendControls } from "@/features/profiles/friend-controls";
 import { isStorageImage } from "@/lib/storage";
 
@@ -30,11 +29,10 @@ export default async function ProfilePage({
 }) {
   const { username } = await params;
   const user = await requireUser(`/profile/${username}`);
-  const profile = await getProfileByUsername(username);
+  const profile = await getProfileByUsername(username, user.id);
   if (!profile) notFound();
   const isOwner = profile.id === user.id;
-  const relationship = isOwner ? null : (await getFriendships(user.id))
-    .find((row) => row.requester_id === profile.id || row.addressee_id === profile.id);
+  const relationship = profile.friendship;
   const query = await searchParams;
   const name = displayName(profile);
   const joined = formatJoined(profile.created_at);
