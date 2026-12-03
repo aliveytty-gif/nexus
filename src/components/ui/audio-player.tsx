@@ -250,7 +250,7 @@ function AudioControls({ title, state, onToggle, onSeek }: {
         : playing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
     </button>
     <div className={styles.audioContent}>
-      <strong className={styles.audioTitle} title={title}>{title}</strong>
+      <strong className={styles.audioTitle} title={title}>{title}</strong><span className={styles.waveBars} data-playing={playing} aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{height: 5 + (i*7%12), animationDelay: `${-(i%7)*.11}s`}} />)}</span>
       <div className={styles.audioTimeline}>
         <input type="range" min={0} max={duration || 1} step={0.1} value={duration ? time : 0}
           disabled={!duration || Boolean(error)} className={styles.audioSeek}

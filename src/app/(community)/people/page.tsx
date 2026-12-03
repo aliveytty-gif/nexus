@@ -1,3 +1,4 @@
+import { WorldHeading } from "@/components/world-heading";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +47,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     .filter((p) => p !== null && !blocked.has(p.id) && validSearch && p.username.toLowerCase().includes(search));
   const incoming = relationships.filter((r) => r.status === "pending" && r.addressee_id === user.id && !blocked.has(r.requester_id)).length;
   return <>
-    <div className="page-heading"><div><h1>Люди и друзья</h1><p>Находи знакомых и принимай приглашения.</p></div></div>
+    <WorldHeading world="people" title="Люди и друзья" description="Находи знакомых и принимай приглашения." />
     <nav className="section-tabs" aria-label="Участники">
       {[["all", "Все участники"], ["friends", "Мои друзья"], ["requests", `Входящие заявки (${incoming})`]].map(([key, label]) =>
         <Link key={key} href={searchParamsFor(key)} className={`button button-secondary${tab === key ? " active" : ""}`} aria-current={tab === key ? "page" : undefined}>{label}</Link>)}
@@ -61,7 +62,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {search && <Link href={`/people?tab=${tab}`} className="button button-secondary">Сбросить</Link>}
       </div>
     </form>
-    <div className="stack">{people.map((person) => <article className="card person-card" key={person.id}>
+    <div className="world-people-grid">{people.map((person) => <article className="card person-card" key={person.id}>
       <Link href={`/profile/${person.username}`} className="composer-heading">
         <Avatar name={displayName(person)} url={person.avatar_url} size="sm" />
         <div className="person-name"><h2>{displayName(person)}</h2><p className="muted small">@{person.username}</p></div>

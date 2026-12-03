@@ -39,7 +39,7 @@ export default async function ProfilePage({
   const name = displayName(profile);
   const joined = formatJoined(profile.created_at);
   return (
-    <div className="profile-page">
+    <div className="profile-page world-profile-page">
       <Link href="/feed" className="back-link">
         <ArrowLeft size={16} aria-hidden="true" /> В студенческую ленту
       </Link>
@@ -48,11 +48,11 @@ export default async function ProfilePage({
       )}
       <article className="card profile-card">
         <div className={`profile-cover${profile.cover_url ? " profile-cover-custom" : ""}`} aria-hidden="true">
-          <Image src={profile.cover_url || "/nexus-artwork.png"} alt="" fill
+          {profile.cover_url ? <Image src={profile.cover_url} alt="" fill
             sizes="(max-width: 600px) 100vw, (max-width: 1150px) 70vw, 790px"
             unoptimized={profile.cover_url ? !isStorageImage(profile.cover_url) : false}
-            className="profile-cover-image" />
-          {!profile.cover_url && <><span>NEXUS / COMMUNITY</span><span>На одной волне.</span></>}
+            className="profile-cover-image" /> : <div className="identity-art"><i/><i/><i/><b>N</b></div>}
+          {!profile.cover_url && <><span>NEXUS / IDENTITY</span><span>Твоя уникальная орбита.</span></>}
         </div>
         <div className="profile-body">
           <div className="profile-topline">
@@ -68,7 +68,7 @@ export default async function ProfilePage({
                 ? "friends" : relationship.requester_id === user.id ? "request_sent" : "request_received"} />
             </div>}
           </div>
-          <div className="profile-name">
+          <div className="profile-name"><span className="world-kicker">ЦИФРОВАЯ ЛИЧНОСТЬ</span>
             <h1>{name}</h1>
             <p className="muted">@{profile.username}</p>
           </div>
@@ -105,12 +105,12 @@ export default async function ProfilePage({
             className="profile-interests"
             aria-labelledby="profile-interests-title"
           >
-            <h2 id="profile-interests-title">На одной волне</h2>
+            <h2 id="profile-interests-title">Созвездие интересов</h2>
             {profile.interests.length ? (
-              <div className="tag-list">
+              <div className="tag-list identity-interests">
                 {profile.interests.map((interest) => (
                   <span className="tag" key={interest.id}>
-                    #{interest.name}
+                    <span aria-hidden="true">✦</span> {interest.name}
                   </span>
                 ))}
               </div>

@@ -1,3 +1,4 @@
+import { WorldHeading } from "@/components/world-heading";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { getInterests } from "@/features/profiles/data";
@@ -22,7 +23,7 @@ export default async function DatingPage({ searchParams }: { searchParams: Promi
     tab === "settings" ? signDatingPhotos(profile?.photo_paths ?? []) : Promise.resolve([]),
   ]);
   return <>
-    <div className="page-heading"><div><h1>Знакомства</h1><p>Найди тех, с кем хочется общаться.</p></div></div>
+    <WorldHeading world="dating" title="Знакомства" description="Найди тех, с кем хочется общаться." />
     <nav className="section-tabs" aria-label="Знакомства">
       {[["discover", "Подборка"], ["matches", "Взаимные симпатии"], ["settings", "Моя анкета и настройки"]].map(([key, label]) =>
         <Link key={key} href={key === "discover" ? "/dating" : `/dating?tab=${key}`} className={`button button-secondary${tab === key ? " active" : ""}`} aria-current={tab === key ? "page" : undefined}>{label}</Link>)}

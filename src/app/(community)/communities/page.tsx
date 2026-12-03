@@ -1,3 +1,4 @@
+import { WorldHeading } from "@/components/world-heading";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { pageNumber } from "@/lib/format";
@@ -14,11 +15,8 @@ export default async function CommunitiesPage({ searchParams }: {
   const page = pageNumber((await searchParams).page);
   const result = await getCommunities(page);
   return <>
-    <div className="page-heading">
-      <div><h1>Сообщества</h1><p>Группы и каналы твоего колледжа.</p></div>
-      <Link className="button button-primary" href="/communities/new">Создать сообщество</Link>
-    </div>
-    <div className="stack">
+    <WorldHeading world="communities" title="Сообщества" description="Найди пространство для общих идей."><Link className="button button-primary" href="/communities/new">Создать сообщество</Link></WorldHeading>
+    <div className="world-community-grid">
       {result.communities.map((community) => <article key={community.id} className="card">
         <Link href={`/communities/${community.id}`} className="composer-heading">
           <Avatar name={community.name} url={community.avatar_url} />

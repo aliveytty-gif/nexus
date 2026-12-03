@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, Check, Copy, Globe, LoaderCircle, Plus, RotateCcw, Send, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
+import { WorldHeading } from "@/components/world-heading";
 import { AiAnswer } from "./answer";
 import { appendPreference, suggestPreference } from "./adaptation";
 import { consumeAgentStream } from "./agent/stream";
@@ -186,13 +187,10 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
   }
 
   return <section className={styles.chat}>
-    <header className={styles.heading}>
-      <div><h1><Sparkles size={25} aria-hidden="true" /> NEXUS AI</h1><p>Учись, исследуй, превращай вопросы в решения.</p></div>
-      <div className={styles.headerActions}>
+    <WorldHeading world="ai" title="NEXUS AI" description="Исследуй, учись и решай задачи вместе с ассистентом."><div className={styles.headerActions}>
         <button type="button" className="button button-secondary" onClick={() => setMemoryOpen(!memoryOpen)} aria-expanded={memoryOpen}><Settings2 size={16} /> Память</button>
         <button type="button" className="button button-secondary" disabled={pending} onClick={newChat}><Plus size={16} /> Новый диалог</button>
-      </div>
-    </header>
+      </div></WorldHeading>
     {memoryOpen && <form className={`card ${styles.memory}`} onSubmit={saveMemory}>
       <h2>Что учитывать в ответах</h2><p>Укажи предметы, учебную цель или удобный формат. В память попадает только текст, который ты здесь сохранишь.</p>
       <label><input type="checkbox" checked={memoryEnabled} disabled={!memoryLoaded || memorySaving} onChange={(e) => setMemoryEnabled(e.target.checked)} /> Использовать долгосрочную память</label>
