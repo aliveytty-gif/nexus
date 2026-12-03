@@ -10,6 +10,7 @@ for (const name of [".env.test.local", ".env.local"]) {
 
 const externalBaseUrl = process.env.NEXUS_E2E_BASE_URL;
 const baseURL = externalBaseUrl || "http://127.0.0.1:3000";
+const useBuild = process.env.NEXUS_E2E_USE_BUILD === "1";
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 const nodeCommand =
   process.platform === "win32"
@@ -39,7 +40,7 @@ export default defineConfig({
   webServer: externalBaseUrl
     ? undefined
     : {
-        command: `${nodeCommand} node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3000`,
+        command: `${nodeCommand} node_modules/next/dist/bin/next ${useBuild ? "start" : "dev"} --hostname 127.0.0.1 --port 3000`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

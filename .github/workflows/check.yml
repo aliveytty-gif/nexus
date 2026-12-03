@@ -19,3 +19,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Public browser smoke
+        run: npm run test:e2e -- public.spec.ts
+        env:
+          NEXUS_E2E_USE_BUILD: "1"
