@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageSquare, ArrowUpRight } from "lucide-react";
+import { MessageSquare, ArrowUpRight, Orbit, Sparkles, Music2, UsersRound, Map, MessagesSquare } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { displayName, pageNumber } from "@/lib/format";
 import { getProfileById } from "@/features/profiles/data";
@@ -24,16 +24,19 @@ export default async function FeedPage({
   if (!profile) throw new Error("Не удалось найти профиль.");
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow" style={{ margin: "0 0 8px" }}>
-            На связи с колледжем
-          </p>
-          <h1>Студенческая лента</h1>
-          <p>Люди, идеи и всё, что нас объединяет.</p>
+      <section className="pulse-hero" aria-labelledby="pulse-title">
+        <div className="pulse-orbits" aria-hidden="true"><i /><i /><i /><span>N</span></div>
+        <div className="pulse-intro">
+          <span className="pulse-kicker"><Orbit size={16} /> NEXUS / PULSE</span>
+          <h1 id="pulse-title">Студенческая лента<span>Твой мир на связи.</span></h1>
+          <p>Привет, {displayName(profile)}. Открой для себя новое в своём колледже.</p>
+          <div className="pulse-hero-actions"><a className="button button-primary" href="#post-content">Создать публикацию <ArrowUpRight size={17} /></a><Link className="button button-secondary" href="/people">Найти людей</Link></div>
         </div>
-      </div>
-      <div className="feed-layout">
+      </section>
+      <nav className="pulse-shortcuts" aria-label="Быстрый доступ">
+        {([{href:"/messages", label:"Сообщения", note:"На связи", icon:MessagesSquare},{href:"/communities",label:"Сообщества",note:"Найди своих",icon:UsersRound},{href:"/music",label:"Музыка",note:"Твой ритм",icon:Music2},{href:"/map",label:"Карта",note:"Открой колледж",icon:Map},{href:"/ai",label:"NEXUS AI",note:"Спроси что угодно",icon:Sparkles}]).map(({href,label,note,icon:Icon})=><Link className="pulse-shortcut" key={href} href={href}><span className="pulse-shortcut-icon"><Icon size={22} /></span><strong>{label}</strong><small>{note}</small></Link>)}
+      </nav>
+      <div className="feed-layout pulse-feed">
         <div className="stack">
           {params.error === "logout_failed" && (
             <Notice tone="error">
@@ -49,7 +52,7 @@ export default async function FeedPage({
             name={displayName(profile)}
             avatarUrl={profile.avatar_url}
           />
-          <div className="section-label">
+          <div className="section-label pulse-section">
             <h2>Публикации сообщества</h2>
             <span>Сначала новые</span>
           </div>
@@ -83,26 +86,26 @@ export default async function FeedPage({
           />
         </div>
         <aside className="feed-side">
-          <section className="card welcome-card">
+          <section className="card welcome-card pulse-profile">
             <p className="eyebrow" style={{ marginBottom: 14 }}>
               Твой NEXUS
             </p>
-            <h2>Начнём со знакомства?</h2>
+            <div className="pulse-profile-orbit" aria-hidden="true"><Orbit size={30} /></div><h2>Твоя орбита</h2>
             <p>
               Добавь специальность, группу и интересы — так другим будет проще
               узнать тебя.
             </p>
             <Link href="/profile/edit" className="text-link small">
-              Заполнить профиль{" "}
+              Настроить профиль{" "}
               <ArrowUpRight size={15} style={{ display: "inline" }} />
             </Link>
           </section>
-          <section className="card">
-            <h2>Твои интересы</h2>
+          <section className="card pulse-interests">
+            <h2>Созвездие интересов</h2>
             {profile.interests.length ? (
               <div className="tags">
                 {profile.interests.map((interest) => (
-                  <span className="tag" key={interest.id}>
+                  <span className="tag" key={interest.id}><span aria-hidden="true">✦</span> 
                     #{interest.name}
                   </span>
                 ))}
@@ -118,7 +121,7 @@ export default async function FeedPage({
               Изменить интересы
             </Link>
           </section>
-          <p className="small muted" style={{ padding: "0 6px" }}>
+          <section className="card pulse-count"><span className="pulse-kicker">АРХИВ ЛЕНТЫ</span><strong>{result.count ?? 0}</strong><span>публикаций сообщества</span></section><p className="small muted" style={{ padding: "0 6px" }}>
             За каждым постом — человек.
             <br />
             Общайся с уважением.

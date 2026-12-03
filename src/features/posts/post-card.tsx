@@ -60,6 +60,7 @@ export function PostCard({
             </time>
           </div>
         </div>
+        <span className="pulse-post-mark" aria-hidden="true">✦</span>
       </header>
       <PostContent post={post} />
       {post.is_repost && <section className="repost-original" aria-label="Исходная публикация">
