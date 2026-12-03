@@ -194,3 +194,7 @@
 @media (prefers-reduced-motion: reduce) {
   .landing *, .landing *::before, .landing *::after { animation: none; transition: none; }
 }
+
+/* Living Universe */
+.header{border-color:#a6a4ff26}.introduction h1{font-weight:650}.community{background:radial-gradient(ellipse at 90% 0%,#39305a88,transparent 65%),var(--surface);box-shadow:inset 0 1px #ffffff12,0 24px 70px #0005}.feature{padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+@media (prefers-reduced-motion:no-preference){.feature{transition:transform .22s,border-color .22s}.feature:hover{transform:translateY(-4px);border-color:#9698ff88}.introduction{animation:nexus-enter .45s ease-out}}

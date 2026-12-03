@@ -77,7 +77,7 @@ async function login(page: Page, origin: string, email: string, password: string
   await button.click();
   await expect(page).toHaveURL(/\/feed(?:\?|$)/);
   await expect(
-    page.getByRole("heading", { name: "Студенческая лента", exact: true }),
+    page.getByRole("heading", { level: 1, name: /^Студенческая лента/ }),
   ).toBeVisible();
   const authCookies = (await page.context().cookies(page.url())).filter(({ name }) =>
     /^sb-.*-auth-token(?:\.\d+)?$/.test(name),
@@ -188,7 +188,7 @@ test.describe("live Supabase", () => {
       await test.step("A signs in and saves a profile with an interest", async () => {
         await login(page, origin, email, password);
         await page
-          .getByRole("link", { name: "Заполнить профиль", exact: true })
+          .getByRole("link", { name: "Настроить профиль", exact: true })
           .click();
         await expect(
           page.getByRole("heading", { name: "Больше о тебе.", exact: true }),
@@ -245,13 +245,17 @@ test.describe("live Supabase", () => {
       });
 
       let postPath = "";
-      await test.step("A creates a post, reloads the session and signs out", async () => {
+      await test.step("A opens the Pulse composer at 390 px, publishes and uses a shortcut", async () => {
+        await page.setViewportSize({ width: 390, height: 844 });
         await page
           .getByRole("link", { name: "В студенческую ленту", exact: true })
           .click();
-        await page
-          .getByLabel("Текст публикации", { exact: true })
-          .fill(postText);
+        await expectMobileWidth(page);
+        await page.getByRole("link", { name: "Создать публикацию", exact: true }).click();
+        await expect(page).toHaveURL(/\/feed#post-content$/);
+        const composer = page.getByLabel("Текст публикации", { exact: true });
+        await expect(composer).toBeInViewport();
+        await composer.fill(postText);
         await page
           .getByRole("button", { name: "Опубликовать", exact: true })
           .click();
@@ -273,7 +277,12 @@ test.describe("live Supabase", () => {
           page.getByLabel("Текст публикации", { exact: true }),
         ).toBeVisible();
         await expect(article).toBeVisible();
+        await page.getByRole("navigation", { name: "Быстрый доступ" })
+          .getByRole("link", { name: /^Сообщения/ }).click();
+        await expect(page).toHaveURL(/\/messages$/);
+        await expect(page.getByRole("heading", { name: "Сообщения", exact: true })).toBeVisible();
         await logout(page);
+        await page.setViewportSize({ width: 1440, height: 1000 });
       });
 
       await test.step("B opens the author's profile and adds then deletes a comment", async () => {

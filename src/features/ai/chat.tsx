@@ -219,7 +219,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
         <p className={styles.limit}>Один сложный вопрос может потребовать несколько обращений.</p>
         {loading && <p role="status">Загружаю диалог…</p>}
         <div className={styles.conversation} aria-label="Диалог с NEXUS AI" aria-busy={pending || loading}>
-          {!turns.length && <div className={styles.welcome}><span className={styles.sparkle}><Sparkles size={28} /></span><h2>Что разберём сегодня?</h2><p>От первого объяснения до плана, который можно выполнить.</p>
+          {!turns.length && <div className={styles.welcome}><span className={styles.sparkle} data-thinking={pending} aria-hidden="true"><Sparkles size={28} /></span><h2>Что разберём сегодня?</h2><p>От первого объяснения до плана, который можно выполнить.</p>
             <div className={styles.suggestions}>{["Составь план изучения Python на месяц: 2 часа в день", "Помоги найти ошибку в коде", "Объясни тему и проверь, как я её понял"].map((s) => <button type="button" key={s} onClick={() => { setDraft(s); input.current?.focus(); }}>{s}</button>)}</div>
           </div>}
           {turns.map((turn, index) => {
@@ -245,7 +245,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
             <AiAnswer content={unsaved.text} sourceUrls={validSources(unsaved.sources).map((source) => source.url)} />
             <button className={styles.copy} type="button" onClick={() => void copy("unsaved", unsaved.text)}><Copy size={14} />{copied === "unsaved" ? "Скопировано" : "Копировать несохранённый ответ"}</button>
           </article>}
-          {pending && <p className={styles.generating} role="status"><LoaderCircle className={styles.spinner} size={16} /> {status || "Готовлю ответ…"}</p>}
+          {pending && <p className={styles.generating} role="status"><span className={styles.thinkingOrb} aria-hidden="true" /> {status || "Готовлю ответ…"}</p>}
           <div ref={bottom} />
         </div>
         {preference && memoryDraft && <div className={styles.preference}>

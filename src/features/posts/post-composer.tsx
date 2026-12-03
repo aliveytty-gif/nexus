@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useCallback, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Notice } from "@/components/ui/notice";
@@ -30,9 +30,10 @@ export function PostComposer({
       <div className="composer-heading">
         <Avatar name={name} url={avatarUrl} />
         <div>
-          <h2 style={{ fontSize: ".98rem" }}>Есть чем поделиться?</h2>
-          <p>Идея, вопрос или что-то интересное</p>
+          <h2 style={{ fontSize: ".98rem" }}>Создай новый импульс</h2>
+          <p>Твоё пространство для идей</p>
         </div>
+        <span className="pulse-compose-icon" aria-hidden="true"><Sparkles size={22} /></span>
       </div>
       <form action={action} aria-busy={pending || uploading}
         onSubmit={(event) => { if (pending || uploading) event.preventDefault(); }}>

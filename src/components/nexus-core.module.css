@@ -1,0 +1,14 @@
+.stage{position:relative;min-height:320px;aspect-ratio:2.3;display:grid;place-items:center;overflow:hidden;isolation:isolate;perspective:900px;background:radial-gradient(ellipse at 50% 46%,#29234b88,transparent 58%),#080910;border:1px solid #9896ff24;border-radius:32px;--rx:0deg;--ry:0deg}
+.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#b9b8ff70 1px,transparent 1px);background-size:39px 39px;mask-image:radial-gradient(ellipse,#0008,transparent 75%);pointer-events:none}
+.scene{position:relative;width:min(64%,300px);aspect-ratio:1;display:grid;place-items:center;transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .35s ease-out;transform-style:preserve-3d}
+.halo{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,#a28cff40,transparent 70%);box-shadow:0 0 90px #776aff35;animation:breathe 5s ease-in-out infinite}
+.orbit{position:absolute;inset:4%;border:1px solid #b5b4ff65;border-radius:50%;transform:rotateX(65deg) rotateZ(25deg);animation:orbit 18s linear infinite}
+.orbit:nth-child(3){transform:rotateY(65deg) rotateZ(55deg);animation-delay:-6s}
+.orbit:nth-child(4){transform:rotateX(50deg) rotateZ(100deg);animation-delay:-12s}
+.network{position:absolute;inset:0;width:100%;height:100%;animation:turn 48s linear infinite;filter:drop-shadow(0 0 4px #a99eff)}
+.network line{stroke:#b1a7ff;stroke-width:.2;opacity:.5}.network circle{fill:#e2d9ff}
+.mark{font-size:clamp(54px,9vw,100px);font-weight:750;line-height:1;letter-spacing:-.08em;color:#e5ddff;text-shadow:0 0 32px #8979ff;z-index:1}
+.caption{position:absolute;bottom:18px;left:24px;display:grid;gap:3px;color:#c5c2e6}.caption span{font-size:10px;letter-spacing:.2em}.caption strong{font-size:14px;font-weight:500}
+@keyframes breathe{50%{scale:1.12;opacity:.65}}@keyframes turn{to{rotate:360deg}}@keyframes orbit{to{rotate:360deg}}
+@media(max-width:600px){.stage{min-height:270px;border-radius:22px;aspect-ratio:auto}.scene{width:205px}.caption{left:16px;bottom:12px}}
+@media(prefers-reduced-motion:reduce){.stage *{animation:none!important;transition:none!important}}
