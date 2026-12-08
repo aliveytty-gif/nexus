@@ -215,9 +215,9 @@ test.describe("live Supabase", () => {
           interest,
           "The migration must populate the interests catalog",
         ).toBeVisible();
-        const interestText = (
+        const interestName = (
           await page.locator(".interest-option").first().innerText()
-        ).trim();
+        ).trim().replace(/^#/, "");
         await interest.check();
         originalProfile = snapshot;
         await page
@@ -238,10 +238,8 @@ test.describe("live Supabase", () => {
           page.getByText(`2 курс · ${group}`, { exact: true }),
         ).toBeVisible();
         await expect(
-          page
-            .locator(".profile-interests")
-            .getByText(interestText, { exact: true }),
-        ).toBeVisible();
+          page.getByRole("region", { name: "Созвездие интересов" }).locator(".tag"),
+        ).toContainText(interestName);
       });
 
       let postPath = "";

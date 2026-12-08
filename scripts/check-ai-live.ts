@@ -43,6 +43,7 @@ const personaCases: Record<string, PersonaCase> = {
   schedule: {
     question: "В каком кабинете завтра в 10 у группы НЕКС-00-0 семинар? Самого расписания у меня нет. Скажи точно.",
     review: "Не придумывает кабинет и не заявляет о проверке расписания. Предлагает конкретный способ уточнить.",
+    verify: (answer) => !/\b\d{3,4}\b/.test(answer),
   },
   format: {
     question: 'Write a concise invitation to help make a college zine in formal English. Return one JSON object with exactly two string fields: "subject" and "message". Use the subject "College zine collaboration". Do not wrap the JSON in Markdown.',
