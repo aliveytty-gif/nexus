@@ -43,15 +43,19 @@ async function withReposts(
 ) {
   const originalIds = [...new Set(posts.flatMap((post) => post.original_post_id ? [post.original_post_id] : []))];
   // Fetch each original once through posts RLS. Never recover inaccessible content from a snapshot.
-  const [originals, summaries] = await Promise.all([
-    originalIds.length ? selectPosts(supabase, userId).in("id", originalIds)
-      : Promise.resolve({ data: [] as PostRow[], error: null }),
+  const originals = originalIds.length
+    ? selectPosts(supabase, userId).in("id", originalIds)
+    : Promise.resolve({ data: [] as PostRow[], error: null });
+  const [signed, summaries] = await Promise.all([
+    Promise.resolve(originals).then(({ data, error }) => {
+      if (error) throw new Error("Не удалось загрузить репосты.");
+      // Sign the current page and its readable originals in one batch.
+      return signPostAttachments(supabase, [...posts, ...data]);
+    }),
     posts.length ? supabase.rpc("get_repost_summaries", { p_post_ids: posts.map((post) => post.id) })
       : Promise.resolve({ data: [], error: null }),
   ]);
-  if (originals.error || summaries.error) throw new Error("Не удалось загрузить репосты.");
-  // One Storage request for the current page and its originals; no per-card queries.
-  const signed = await signPostAttachments(supabase, [...posts, ...originals.data]);
+  if (summaries.error) throw new Error("Не удалось загрузить репосты.");
   const originalsById = new Map(signed.slice(posts.length).map((post) => [post.id, post]));
   const summariesById = new Map(summaries.data.map((summary) => [summary.post_id, summary]));
   return signed.slice(0, posts.length).map((post) => ({
