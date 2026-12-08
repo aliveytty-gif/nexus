@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ExternalLink, FileArchive, FileText, X } from "lucide-react";
 import { AudioPlayer } from "@/components/ui/audio-player";
-import { formatAttachmentSize } from "@/lib/storage";
+import { formatAttachmentSize, getAttachmentPreviewType } from "@/lib/storage";
 import styles from "./messages.module.css";
 
 function ImageAttachment({ name, url, onError }: {
@@ -41,10 +41,11 @@ export function MessageAttachment({ name, type, size, url, downloadUrl, refreshU
   refreshUrl?: string;
   presentation?: "message" | "post";
 }) {
-  const image = ["image/jpeg", "image/png", "image/webp"].includes(type);
-  const audio = type.startsWith("audio/");
-  const video = ["video/mp4", "video/webm"].includes(type);
-  const media = image || audio || video;
+  const preview = getAttachmentPreviewType(type);
+  const image = preview === "image";
+  const audio = preview === "audio";
+  const video = preview === "video";
+  const media = preview !== null;
   const extension = name.includes(".") ? name.split(".").pop()?.toUpperCase() : null;
   const description = `${extension || (image ? "Фото" : audio ? "Аудио" : video ? "Видео" : "Файл")} · ${formatAttachmentSize(size)}`;
   const [renewed, setRenewed] = useState<{ original: string | null; url: string | null }>();

@@ -38,6 +38,13 @@ const extensions: Record<string, string> = {
   "image/webp": "webp",
 };
 
+export function getAttachmentPreviewType(type: string): "image" | "audio" | "video" | null {
+  if (Object.hasOwn(extensions, type)) return "image";
+  if (type.startsWith("audio/")) return "audio";
+  if (type === "video/mp4" || type === "video/webm") return "video";
+  return null;
+}
+
 /** Only our public buckets are allowed through the Next.js image optimizer. */
 export function isStorageImage(url: string): boolean {
   const config = getSupabaseConfig();

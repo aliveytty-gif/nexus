@@ -1,6 +1,6 @@
 import "server-only";
 
-import { parseAttachments } from "@/lib/storage";
+import { getAttachmentPreviewType, parseAttachments } from "@/lib/storage";
 import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 
@@ -80,8 +80,10 @@ export async function getConversationMessages(conversationId: string, page: numb
     ...message,
     attachments: readMessageAttachments(message),
   }));
-  // Sign only paths obtained through message RLS; Storage checks membership again.
-  const paths = [...new Set(messages.flatMap((message) => message.attachments.map((file) => file.path)))];
+  // The download route signs documents on demand. Only inline previews need a URL here.
+  const inlineAttachments = messages.flatMap(({ attachments }) => attachments)
+    .filter(({ type }) => getAttachmentPreviewType(type) !== null);
+  const paths = [...new Set(inlineAttachments.map(({ path }) => path))];
   const signed = paths.length ? await supabase.storage.from("message-files").createSignedUrls(paths, MESSAGE_LINK_TTL) : null;
   const urls = new Map(signed?.data?.map((file) => [file.path, file.signedUrl]));
   return {
