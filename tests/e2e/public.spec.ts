@@ -156,3 +156,13 @@ test("public pages fit a 390px mobile viewport", async ({ page }) => {
     });
   }
 });
+
+test("signed-out visitor cannot obtain a private message attachment", async ({ request }) => {
+  const attachment = "/api/messages/attachments/00000000-0000-4000-8000-000000000000/0";
+  for (const suffix of ["", "?format=json"]) {
+    const response = await request.get(`${attachment}${suffix}`, { maxRedirects: 0 });
+    expect(response.status()).toBe(404);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["location"]).toBeUndefined();
+  }
+});
