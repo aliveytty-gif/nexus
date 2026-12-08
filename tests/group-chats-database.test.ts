@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
@@ -91,6 +92,8 @@ describe("Group chat PostgreSQL permissions", { concurrency: false }, () => {
     await db.exec(await readFile(new URL("../supabase/migrations/202610300001_private_message_uploads.sql", import.meta.url), "utf8"));
     await db.exec(await readFile(new URL("../supabase/migrations/202610130002_dating.sql", import.meta.url), "utf8"));
     await db.exec(await readFile(new URL("../supabase/migrations/202611020001_group_contact_safety.sql", import.meta.url), "utf8"));
+    await db.exec(await readFile(new URL("../supabase/migrations/202611130001_message_send_retry.sql", import.meta.url), "utf8"));
+    await db.exec(await readFile(new URL("../supabase/migrations/202612080001_message_send_quota.sql", import.meta.url), "utf8"));
   });
   after(async () => { await db?.close(); });
 
@@ -431,5 +434,44 @@ describe("Group chat PostgreSQL permissions", { concurrency: false }, () => {
     await asUser(BOB, async () => {
       assert.equal((await db.query("select id from public.messages where id = $1", [message])).rows.length, 1);
     });
+  });
+
+  it("counts new sends across dialogues, allows idempotent replays and reopens the next window", async () => {
+    const sender = randomUUID();
+    const recipient = randomUUID();
+    await db.query("insert into auth.users (id) values ($1), ($2)", [sender, recipient]);
+    const privateChat = await asUser(sender, async () => (await db.query<{ id: string }>(
+      "select public.get_or_create_direct_conversation($1) as id", [recipient],
+    )).rows[0].id);
+    const group = await asUser(sender, () => create([recipient], "Send limit"));
+    const sendWithNonce = async (id: string, nonce: string) => (await db.query<{ id: string }>(
+      "select public.send_message($1, $2, 'Quota check', '[]'::jsonb) as id", [id, nonce],
+    )).rows[0].id;
+    const firstNonce = randomUUID();
+    const nextNonce = randomUUID();
+
+    await asUser(sender, async () => {
+      const saved = await sendWithNonce(privateChat, firstNonce);
+      for (let index = 1; index < 30; index++) {
+        await sendWithNonce(index % 2 ? privateChat : group, randomUUID());
+      }
+      await assert.rejects(() => sendWithNonce(group, nextNonce), { code: "PT429" });
+      await assert.rejects(() => send(privateChat, sender), { code: "PT429" });
+      assert.equal(await sendWithNonce(privateChat, firstNonce), saved);
+      await assert.rejects(() => db.query("select * from public.message_send_quota"), { code: "42501" });
+      await assert.rejects(() => db.query("update public.message_send_quota set sent_count = 1"), { code: "42501" });
+    });
+    await asUser(recipient, () => sendWithNonce(privateChat, firstNonce));
+    const stored = await db.query<{ count: number }>(
+      "select count(*)::int as count from public.messages where sender_id = $1", [sender],
+    );
+    assert.equal(stored.rows[0].count, 30);
+
+    await db.query("update public.message_send_quota set window_ends_at = clock_timestamp() - interval '1 second' where user_id = $1", [sender]);
+    await asUser(sender, () => sendWithNonce(group, nextNonce));
+    const quota = await db.query<{ sent_count: number }>(
+      "select sent_count from public.message_send_quota where user_id = $1", [sender],
+    );
+    assert.equal(quota.rows[0].sent_count, 1);
   });
 });
