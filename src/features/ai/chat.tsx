@@ -187,7 +187,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
   }
 
   return <section className={styles.chat}>
-    <WorldHeading world="ai" title="NEXUS AI" description="Исследуй, учись и решай задачи вместе с ассистентом."><div className={styles.headerActions}>
+    <WorldHeading world="ai" title="NIX · NEXUS AI" description="Исследуй, учись и решай задачи вместе с ассистентом."><div className={styles.headerActions}>
         <button type="button" className="button button-secondary" onClick={() => setMemoryOpen(!memoryOpen)} aria-expanded={memoryOpen}><Settings2 size={16} /> Память</button>
         <button type="button" className="button button-secondary" disabled={pending} onClick={newChat}><Plus size={16} /> Новый диалог</button>
       </div></WorldHeading>
@@ -227,7 +227,7 @@ export function AiChat({ enabled, dailyLimit, searchEnabled, searchLabel, provid
             return <div key={turn.id} className={styles.turn}>
               <article className={`${styles.message} ${styles.mine}`}><span className={styles.author}>Ты</span><p className={styles.question}>{turn.question}</p></article>
               {current && current.actions.length > 0 && <ul className={styles.activity} aria-label="Действия агента">{current.actions.map((a) => <li key={a.id}>{a.status === "running" ? <LoaderCircle size={13} className={styles.spinner} /> : a.status === "complete" ? <Check size={13} /> : <span>×</span>} {a.label}{a.status === "error" ? " — недоступно" : ""}</li>)}</ul>}
-              {text && <article className={`${styles.message} ${styles.answer}`}><span className={styles.author}>NEXUS AI</span><AiAnswer content={text} sourceUrls={sources.map((s) => s.url)} />
+              {text && <article className={`${styles.message} ${styles.answer}`}><span className={styles.author}>NIX</span><AiAnswer content={text} sourceUrls={sources.map((s) => s.url)} />
                 {sources.length > 0 && <div className={styles.sources} aria-label="Источники">{sources.map((s) => <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"><Globe size={13} /><span>{s.title}{s.published && <small>{s.published}</small>}</span></a>)}</div>}
                 <div className={styles.answerActions}><button className={styles.copy} type="button" onClick={() => void copy(turn.id, text)}>{copied === turn.id ? <Check size={14} /> : <Copy size={14} />}{copied === turn.id ? "Скопировано" : "Копировать"}</button>
                   {index === turns.length - 1 && <button className={styles.copy} type="button" disabled={pending || !consent || !enabled || remaining === 0} onClick={() => void ask(turn.question, turn)}><RotateCcw size={14} /> Повторить ответ</button>}
