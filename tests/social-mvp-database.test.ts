@@ -81,6 +81,7 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
       create table storage.objects (
         id uuid primary key default gen_random_uuid(),
         bucket_id text references storage.buckets(id), name text, metadata jsonb,
+        owner_id text, version text,
         unique (bucket_id, name)
       );
       alter table storage.objects enable row level security;
@@ -110,6 +111,7 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
       await attach({ filePath: legacyPath, name: "legacy.txt" });
     });
     await db.exec(await readFile(new URL("../supabase/migrations/202610070001_media_attachments.sql", import.meta.url), "utf8"));
+    await db.exec(await readFile(new URL("../supabase/migrations/202612110002_storage_upload_quota.sql", import.meta.url), "utf8"));
   });
 
   after(async () => { await db?.close(); });
@@ -586,5 +588,66 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
       await assert.rejects(() => upload(`${ALICE}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb-anon.txt`, "text/plain", 12, "post-files"), { code: "42501" });
       await assert.rejects(() => scalar("select public.create_community('Anon', '', 'group', null) as id", []), { code: "42501" });
     }, "anon");
+  });
+
+  describe("Storage upload quota", () => {
+    const record = (owner: string, bucket: string, name: string, size?: number) =>
+      db.query("insert into storage.objects (owner_id, bucket_id, name, version, metadata) values ($1, $2, $3, 'v1', $4)",
+        [owner, bucket, `${owner}/${name}`, size === undefined ? {} : { size }]);
+    const usage = async (owner: string) => {
+      const { rows } = await db.query<{ uploaded_count: number; uploaded_bytes: string }>(
+        "select uploaded_count, uploaded_bytes from public.storage_upload_quota where user_id = $1", [owner]);
+      return rows.map(({ uploaded_count, uploaded_bytes }) => [uploaded_count, Number(uploaded_bytes)]);
+    };
+    const block = async (owner: string, bytes: number) => asUser(owner, async () => {
+      const { rows } = await db.query<{ reason: string | null }>(
+        "select public.get_storage_upload_block($1) as reason", [bytes]);
+      return rows[0].reason;
+    });
+
+    it("counts completed versions across buckets and keeps the allowance used after deletion", async () => {
+      const filename = FILE.replace("-notes.txt", ".png");
+      const objectName = `${ALICE}/${filename}`;
+      await record(ALICE, "avatars", filename);
+      assert.deepEqual(await usage(ALICE), []);
+      await db.query("update storage.objects set metadata = '{\"size\":5}' where name = $1", [objectName]);
+      await db.query("update storage.objects set metadata = metadata || '{\"cacheControl\":\"max-age=3600\"}' where name = $1", [objectName]);
+      assert.deepEqual(await usage(ALICE), [[1, 5]]);
+      await db.query("update storage.objects set version = 'v2', metadata = '{\"size\":6}' where name = $1", [objectName]);
+      await record(ALICE, "post-files", FILE, 7);
+      await db.query("delete from storage.objects where bucket_id = 'post-files' and name = $1", [`${ALICE}/${FILE}`]);
+      assert.deepEqual(await usage(ALICE), [[3, 18]]);
+    });
+
+    it("rejects file 21, leaves the counter unchanged and renews the next window", async () => {
+      await db.query(`insert into storage.objects (owner_id, bucket_id, name, version, metadata)
+        select $1, 'avatars', $1 || '/' || gen_random_uuid() || '.png', 'v1', '{"size":1}'
+        from generate_series(1, 20)`, [BOB]);
+      await assert.rejects(() => record(BOB, "post-files", FILE, 1), { code: "PT429" });
+      assert.deepEqual(await usage(BOB), [[20, 20]]);
+      assert.equal(await block(BOB, 1), "count");
+      assert.deepEqual((await db.query("select id from storage.objects where name = $1", [`${BOB}/${FILE}`])).rows, []);
+      await db.query("update public.storage_upload_quota set window_ends_at = now() - interval '1 second' where user_id = $1", [BOB]);
+      assert.equal(await block(BOB, 1), null);
+      await record(BOB, "post-files", FILE, 1);
+      assert.deepEqual(await usage(BOB), [[1, 1]]);
+    });
+
+    it("accepts exactly 100 MiB and denies the next byte while isolating accounts and counters", async () => {
+      const half = 50 * 1024 * 1024;
+      await record(EVE, "audio", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-first.mp3", half);
+      await record(EVE, "audio", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb-second.mp3", half);
+      await assert.rejects(() => record(EVE, "post-files", FILE, 1), { code: "PT429" });
+      assert.deepEqual(await usage(EVE), [[2, 2 * half]]);
+      assert.equal(await block(EVE, 1), "bytes");
+      assert.equal(await block(ALICE, 1), null);
+      await asUser(EVE, async () => {
+        await assert.rejects(() => db.query("select * from public.storage_upload_quota"), { code: "42501" });
+        await assert.rejects(() => db.query("update public.storage_upload_quota set uploaded_count = 1"), { code: "42501" });
+      });
+      await asUser(null, async () => {
+        await assert.rejects(() => db.query("select public.get_storage_upload_block(1)"), { code: "42501" });
+      }, "anon");
+    });
   });
 });

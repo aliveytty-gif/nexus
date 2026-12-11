@@ -200,6 +200,13 @@ export function parseAttachments(value: unknown): MessageAttachment[] {
   });
 }
 
+async function uploadError(supabase: SupabaseClient<Database>, fileBytes: number, fallback: string) {
+  const { data } = await supabase.rpc("get_storage_upload_block", { p_file_bytes: fileBytes });
+  if (data === "count") return new Error("Достигнут лимит в 20 файлов за 24 часа. Попробуйте позже.");
+  if (data === "bytes") return new Error("Загрузка превысит лимит в 100 МБ за 24 часа.");
+  return new Error(fallback);
+}
+
 /** A scoped signed Storage upload reports actual bytes without exposing the account session. */
 export async function uploadAttachment(
   supabase: SupabaseClient<Database>, scope: AttachmentScope, conversationId: string | undefined, file: File,
@@ -223,12 +230,12 @@ export async function uploadAttachment(
   const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
   options.signal.throwIfAborted();
   if (error || !data) throw new Error("Не удалось начать загрузку. Проверьте соединение и повторите.");
-  await new Promise<void>((resolve, reject) => {
+  const uploaded = await new Promise<boolean>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const abort = () => xhr.abort();
     const finish = (error?: Error) => {
       options.signal.removeEventListener("abort", abort);
-      if (error) reject(error); else resolve();
+      if (error) reject(error); else resolve(xhr.status >= 200 && xhr.status < 300);
     };
     xhr.open("PUT", data.signedUrl);
     xhr.timeout = 120_000;
@@ -240,7 +247,7 @@ export async function uploadAttachment(
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) options.onProgress(Math.min(100, Math.round(event.loaded / event.total * 100)));
     };
-    xhr.onload = () => finish(xhr.status >= 200 && xhr.status < 300 ? undefined : new Error("Файл не загрузился. Повторите попытку."));
+    xhr.onload = () => finish();
     xhr.onerror = () => finish(new Error("Нет соединения. Повторите загрузку."));
     xhr.ontimeout = () => finish(new Error("Загрузка заняла слишком много времени. Повторите попытку."));
     xhr.onabort = () => finish(new DOMException("Загрузка отменена", "AbortError"));
@@ -248,6 +255,7 @@ export async function uploadAttachment(
     if (options.signal.aborted) { finish(new DOMException("Загрузка отменена", "AbortError")); return; }
     xhr.send(file);
   });
+  if (!uploaded) throw await uploadError(supabase, file.size, "Файл не загрузился. Повторите попытку.");
   return { path, name: file.name, type: file.type, size: file.size };
 }
 
@@ -270,7 +278,7 @@ export async function uploadAudio(supabase: SupabaseClient<Database>, file: File
     .replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 160) || "audio";
   const path = `${user.id}/${crypto.randomUUID()}-${stem}.${ext}`;
   const { error } = await supabase.storage.from("audio").upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw new Error("Аудио не загрузилось. Проверьте соединение и повторите попытку.");
+  if (error) throw await uploadError(supabase, file.size, "Аудио не загрузилось. Проверьте соединение и повторите попытку.");
   return { path };
 }
 
@@ -294,7 +302,7 @@ export async function uploadMessageFile(
   const { error } = await supabase.storage.from("message-files").upload(path, file, {
     contentType: file.type, upsert: false,
   });
-  if (error) throw new Error("Файл не загрузился. Проверьте соединение и повторите попытку.");
+  if (error) throw await uploadError(supabase, file.size, "Файл не загрузился. Проверьте соединение и повторите попытку.");
   return { path, name: file.name, type: file.type, size: file.size };
 }
 
@@ -326,7 +334,7 @@ export async function uploadImage(
     contentType: file.type,
     upsert: false,
   });
-  if (error) throw new Error("Фото не загрузилось. Проверьте соединение и повторите попытку.");
+  if (error) throw await uploadError(supabase, file.size, "Фото не загрузилось. Проверьте соединение и повторите попытку.");
   return { path, url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl };
 }
 
@@ -340,7 +348,7 @@ export async function uploadDatingPhoto(supabase: SupabaseClient<Database>, file
   if (authError || !user) throw new Error("Войдите в аккаунт ещё раз.");
   const path = `${user.id}/${crypto.randomUUID()}-photo.${extensions[file.type]}`;
   const { error } = await supabase.storage.from("dating-photos").upload(path, file, { contentType: file.type, upsert: false });
-  if (error) throw new Error("Фото не загрузилось. Повторите попытку.");
+  if (error) throw await uploadError(supabase, file.size, "Фото не загрузилось. Повторите попытку.");
   if (signal?.aborted) {
     await supabase.storage.from("dating-photos").remove([path]);
     signal.throwIfAborted();
