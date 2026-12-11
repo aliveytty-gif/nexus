@@ -14,6 +14,7 @@ import {
 
 export type PostFormState = { error?: string; content?: string };
 export type RepostFormState = { error?: string; comment?: string };
+const publishLimitError = "Достигнут лимит публикаций и репостов. Подожди до 10 минут и попробуй снова.";
 
 export async function createRepostAction(
   postId: string,
@@ -30,6 +31,7 @@ export async function createRepostAction(
   const { data, error } = await supabase.rpc("create_repost", {
     p_original_post_id: postId, p_comment: comment,
   });
+  if (error?.code === "PT429") return { comment, error: publishLimitError };
   if (error || !data)
     return { comment, error: "Не удалось сделать репост. Оригинал мог стать недоступен. Обновите страницу и повторите." };
   revalidatePath("/feed");
@@ -79,6 +81,7 @@ export async function createPostAction(
     .insert({ author_id: user.id, content: result.content, image_url: imageUrl || null, attachments, community_id: communityId || null })
     .select("id")
     .single();
+  if (error?.code === "PT429") return { content: result.content, error: publishLimitError };
   if (error)
     return {
       content: result.content,
