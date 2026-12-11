@@ -448,6 +448,20 @@ export type Database = {
           },
         ];
       };
+      storage_upload_quota: {
+        Row: { user_id: string; window_ends_at: string; uploaded_count: number; uploaded_bytes: number };
+        Insert: { user_id: string; window_ends_at: string; uploaded_count: number; uploaded_bytes: number };
+        Update: { user_id?: string; window_ends_at?: string; uploaded_count?: number; uploaded_bytes?: number };
+        Relationships: [
+          {
+            foreignKeyName: "storage_upload_quota_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       comments: {
         Row: {
           id: string;
@@ -520,6 +534,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: AiFunctions & {
+      get_storage_upload_block: {
+        Args: { p_file_bytes: number };
+        Returns: "count" | "bytes" | null;
+      };
       send_message: {
         Args: { p_conversation_id: string; p_client_nonce: string; p_body: string; p_attachments: Json };
         Returns: string;
