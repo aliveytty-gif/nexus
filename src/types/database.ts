@@ -203,6 +203,20 @@ export type Database = {
           },
         ];
       };
+      post_publish_quota: {
+        Row: { user_id: string; window_ends_at: string; published_count: number };
+        Insert: { user_id: string; window_ends_at: string; published_count: number };
+        Update: { user_id?: string; window_ends_at?: string; published_count?: number };
+        Relationships: [
+          {
+            foreignKeyName: "post_publish_quota_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       post_likes: {
         Row: { post_id: string; user_id: string; created_at: string };
         Insert: { post_id: string; user_id: string; created_at?: string };
@@ -415,6 +429,20 @@ export type Database = {
             foreignKeyName: "messages_sender_id_fkey";
             columns: ["sender_id"];
             isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      message_send_quota: {
+        Row: { user_id: string; window_ends_at: string; sent_count: number };
+        Insert: { user_id: string; window_ends_at: string; sent_count: number };
+        Update: { user_id?: string; window_ends_at?: string; sent_count?: number };
+        Relationships: [
+          {
+            foreignKeyName: "message_send_quota_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },

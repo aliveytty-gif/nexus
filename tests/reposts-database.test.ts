@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
@@ -16,9 +17,11 @@ describe("Repost PostgreSQL permissions", { concurrency: false }, () => {
     await db.exec(`set role ${role}`);
     try { return await operation(); } finally { await db.exec("reset role"); }
   }
-  async function post(content = "Original post") {
+  async function post(content = "Original post", communityId: string | null = null) {
     return (await db.query<{ id: string }>(
-      "insert into public.posts (author_id, content) values (auth.uid(), $1) returning id", [content])).rows[0].id;
+      "insert into public.posts (author_id, content, community_id) values (auth.uid(), $1, $2) returning id",
+      [content, communityId],
+    )).rows[0].id;
   }
   async function repost(id: string, comment = "") {
     return (await db.query<{ id: string }>("select public.create_repost($1, $2) as id", [id, comment])).rows[0].id;
@@ -179,5 +182,44 @@ describe("Repost PostgreSQL permissions", { concurrency: false }, () => {
     await asUser(BOB, () => db.query("delete from public.posts where id = $1", [removable]));
     assert.equal((await db.query("select id from public.posts where id = $1", [remaining])).rows.length, 1);
     assert.equal(Number((await asUser(ALICE, () => summaries([remaining]))).rows[0].repost_count), 0);
+  });
+
+  it("shares the publish limit across feed, communities and reposts without counting an existing repost again", async () => {
+    await db.exec(await readFile(new URL("../supabase/migrations/202612110001_post_publish_quota.sql", import.meta.url), "utf8"));
+    const author = randomUUID();
+    const peer = randomUUID();
+    await db.query("insert into auth.users (id) values ($1), ($2)", [author, peer]);
+    const firstSource = await asUser(peer, () => post("First source"));
+    const secondSource = await asUser(peer, () => post("Second source"));
+    await asUser(author, async () => {
+      const community = (await db.query<{ id: string }>(
+        "select public.create_community('Quota fixture', '', 'group', null) as id",
+      )).rows[0].id;
+      const existing = await repost(firstSource, "Original comment");
+      const removable = await post("Community post", community);
+      for (let index = 0; index < 8; index++) await post(`Feed post ${index}`);
+
+      await assert.rejects(() => post("Over limit"), { code: "PT429" });
+      await assert.rejects(() => post("Over limit in community", community), { code: "PT429" });
+      await assert.rejects(() => repost(secondSource), { code: "PT429" });
+      assert.equal(await repost(firstSource, "Ignored repeat"), existing);
+      await db.query("delete from public.posts where id = $1", [removable]);
+      await assert.rejects(() => post("Deletion does not refund"), { code: "PT429" });
+      await assert.rejects(() => db.query("select * from public.post_publish_quota"), { code: "42501" });
+      await assert.rejects(() => db.query("update public.post_publish_quota set published_count = 1"), { code: "42501" });
+    });
+    await asUser(peer, () => post("Independent quota"));
+    const quota = await db.query<{ published_count: number }>(
+      "select published_count from public.post_publish_quota where user_id = $1", [author],
+    );
+    assert.equal(quota.rows[0].published_count, 10);
+
+    await db.query("update public.post_publish_quota set window_ends_at = clock_timestamp() - interval '1 second' where user_id = $1", [author]);
+    const reopened = await asUser(author, () => repost(secondSource));
+    assert.ok(reopened);
+    const reset = await db.query<{ published_count: number }>(
+      "select published_count from public.post_publish_quota where user_id = $1", [author],
+    );
+    assert.equal(reset.rows[0].published_count, 1);
   });
 });
