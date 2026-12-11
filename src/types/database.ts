@@ -420,6 +420,20 @@ export type Database = {
           },
         ];
       };
+      message_send_quota: {
+        Row: { user_id: string; window_ends_at: string; sent_count: number };
+        Insert: { user_id: string; window_ends_at: string; sent_count: number };
+        Update: { user_id?: string; window_ends_at?: string; sent_count?: number };
+        Relationships: [
+          {
+            foreignKeyName: "message_send_quota_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       comments: {
         Row: {
           id: string;

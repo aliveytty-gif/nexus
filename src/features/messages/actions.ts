@@ -163,6 +163,8 @@ export async function sendMessageAction(
     p_attachments: attachments,
   });
   if (error?.code === "42501") return { error: "Диалог или вложение недоступны." };
+  if (error?.code === "PT429")
+    return { error: "Слишком много сообщений. Подожди минуту и попробуй снова.", uncertain: false };
   if (error?.code === "23514")
     return { error: "Не удалось сохранить сообщение. Проверьте текст и заново прикрепите недоступные файлы.", uncertain: false };
   if (error?.code === "23505")
