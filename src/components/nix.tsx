@@ -7,27 +7,10 @@ import {consumeAgentStream} from "@/features/ai/agent/stream";
 import {AiAnswer} from "@/features/ai/answer";
 import {type Source} from "@/features/ai/agent/contracts";
 import styles from "./nix.module.css";
+import {NixModel as Mascot} from "./nix-model";
 
 type Message={id:string;question:string;answer:string;sources:Source[]};
 const privateRoutes=new Set(["feed","messages","profile","ai","music","dating","map","communities","people","posts"]);
-function Mascot({thinking=false}:{thinking?:boolean}){
- return <svg className={styles.mascot} data-thinking={thinking} viewBox="0 0 100 106" aria-hidden="true">
- <ellipse cx="50" cy="99" rx="26" ry="3" fill="#9875ff" opacity=".22"/>
- <g className={styles.character}>
- <path d="M37 78v12l-9 5h16l4-16m15-1v12l9 5H56l-4-16" fill="#242a3b" stroke="#7975a5" strokeWidth="1.5"/>
- <path d="M28 58 17 64l-4 14 7 5 8-12m44-13 11 6 4 14-7 5-8-12" fill="#33394c" stroke="#7773a0" strokeWidth="1.5"/>
- <path d="M31 53h38l5 12-9 19H35l-9-19z" fill="#25293a" stroke="#7773a0" strokeWidth="1.5"/>
- <path d="m50 60 8 8-8 8-8-8z" fill="#9d7bff"/><path d="M35 79h30" stroke="#9876ff" strokeWidth="1.5"/>
- <path d="M12 32 6 35v15l8 3m74-21 6 3v15l-8 3" fill="#34384e" stroke="#827ba9" strokeWidth="2"/>
- <path d="M26 12h48l13 13v25L75 63H25L13 50V25z" fill="#252a3b" stroke="#8f8ab4" strokeWidth="1.6"/>
- <path d="M27 15h46l9 9H18z" fill="#555b70"/><path d="M24 25h52l5 7v15l-8 8H27l-8-8V32z" fill="#080b15" stroke="#514568" strokeWidth="1.3"/>
- <path d="M34 29h32" stroke="#716497" strokeWidth="1" opacity=".5"/>
- <g className={styles.eyes} fill="#bba0ff"><path d="M28 36h17l-3 8H30z"/><path d="M55 36h17l-2 8H58z"/></g>
- <path d="M44 49h12" stroke="#9e7aff" strokeWidth="2" strokeLinecap="round"/>
- <path d="M22 56h9m38 0h9M10 38v8m80-8v8" stroke="#9d7bff" strokeWidth="2"/>
- <path d="M36 17h28" stroke="#e0d9fa" strokeWidth="1" opacity=".7"/>
- </g></svg>;
-}
 export function Nix(){
  const path=usePathname();
  const authorized=privateRoutes.has(path.split("/")[1]);
@@ -84,7 +67,7 @@ export function Nix(){
   }
   const initial=setTimeout(()=>{place(choose());setPhase("idle");setBubble("")},0);
   window.addEventListener("resize",validate);window.addEventListener("scroll",validate,{passive:true,capture:true});
-  const watch=setInterval(validate,100);
+  const watch=setInterval(()=>{if(!document.hidden)validate()},100);
   hop=setTimeout(move,8000);
   return()=>{alive=false;clearTimeout(initial);clearTimeout(hop);clearTimeout(settle);clearTimeout(arrival);clearTimeout(quiet);clearInterval(watch);window.removeEventListener("resize",validate);window.removeEventListener("scroll",validate,true)};
  },[open,path,stationary,hidden]);
