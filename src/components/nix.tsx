@@ -35,10 +35,12 @@ export function Nix(){
  const [position,setPosition]=useState<{x:number;y:number}|null>(null);
  const [phase,setPhase]=useState<"idle"|"out"|"in">("idle");
  const [bubble,setBubble]=useState("");
+ const [stationary,setStationary]=useState(false);
+ const [hidden,setHidden]=useState(false);
  const location=useRef<{x:number;y:number}|null>(null);
  const hovering=useRef(false);
  useEffect(()=>{
-  if(open)return;
+  if(open||hidden)return;
   let alive=true;let hop:ReturnType<typeof setTimeout>;let settle:ReturnType<typeof setTimeout>;let arrival:ReturnType<typeof setTimeout>;let quiet:ReturnType<typeof setTimeout>;
   const phrases=["Я рядом.","Нужна помощь?","Спроси меня о чём угодно."];
   let count=0;
@@ -63,24 +65,29 @@ export function Nix(){
   function place(p:{x:number;y:number}|null){location.current=p;setPosition(p)}
   function move(){
    if(!alive)return;
-   if(document.hidden||hovering.current||document.activeElement===launch.current||reduced.matches){hop=setTimeout(move,5000);return}
+   if(stationary||document.hidden||hovering.current||document.activeElement===launch.current||reduced.matches){hop=setTimeout(move,5000);return}
    const next=choose();
-   if(next){
+   const from=location.current;
+   const rects=obstacles();
+   if(next&&from&&count++%3!==0&&Array.from({length:25},(_,i)=>({x:from.x+(next.x-from.x)*i/24,y:from.y+(next.y-from.y)*i/24})).every(p=>safe(p,rects))){
+    setBubble("");setPhase("idle");place(next);
+   }else if(next){
     setBubble("");setPhase("out");
-    arrival=setTimeout(()=>{if(!alive)return;place(safe(next,obstacles())?next:choose());setPhase("in");settle=setTimeout(()=>{setPhase("idle");if(count++%3===0){setBubble(phrases[count%phrases.length]);quiet=setTimeout(()=>setBubble(""),3500)}},480)},420);
+    arrival=setTimeout(()=>{if(!alive)return;place(safe(next,obstacles())?next:choose());setPhase("in");settle=setTimeout(()=>{setPhase("idle");if(count%3===0&&location.current&&safe({x:location.current.x,y:location.current.y-48},obstacles())){setBubble(phrases[count%phrases.length]);quiet=setTimeout(()=>setBubble(""),3500)}},480)},420);
    }
    hop=setTimeout(move,12000+Math.random()*8000);
   }
   function validate(){
-   if(location.current&&!safe(location.current,obstacles())){clearTimeout(arrival);clearTimeout(settle);place(choose());setPhase("idle");setBubble("")}
+   const actual=launch.current?.getBoundingClientRect();
+   if(location.current&&(!safe(location.current,obstacles())||(actual&&!safe({x:actual.left,y:actual.top},obstacles())))){clearTimeout(arrival);clearTimeout(settle);place(choose());setPhase("idle");setBubble("")}
    else if(!location.current){place(choose())}
   }
   const initial=setTimeout(()=>{place(choose());setPhase("idle");setBubble("")},0);
   window.addEventListener("resize",validate);window.addEventListener("scroll",validate,{passive:true,capture:true});
-  const watch=setInterval(validate,1200);
+  const watch=setInterval(validate,100);
   hop=setTimeout(move,8000);
   return()=>{alive=false;clearTimeout(initial);clearTimeout(hop);clearTimeout(settle);clearTimeout(arrival);clearTimeout(quiet);clearInterval(watch);window.removeEventListener("resize",validate);window.removeEventListener("scroll",validate,true)};
- },[open,path]);
+ },[open,path,stationary,hidden]);
  const [draft,setDraft]=useState("");
  const [consent,setConsent]=useState(false);
  const [messages,setMessages]=useState<Message[]>([]);
@@ -122,7 +129,7 @@ export function Nix(){
  }
  return <div className={styles.root} data-nix-root onKeyDown={e=>{if(e.key==="Escape"&&open)close()}}>
   {open&&<section className={styles.panel} aria-label="Чат с Никсом">
-   <header className={styles.header}><Mascot thinking={pending}/><div><strong>NIX</strong><small>Цифровой интеллект Nexus</small></div><button type="button" onClick={reset} disabled={pending} aria-label="Новый диалог"><Plus size={19}/></button><button type="button" onClick={close} aria-label="Закрыть чат"><X size={19}/></button></header>
+   <header className={styles.header}><Mascot thinking={pending}/><div><strong>NIX</strong><small>Цифровой интеллект Nexus</small><label><input type="checkbox" checked={stationary} onChange={e=>setStationary(e.target.checked)}/> Без перелётов</label><button type="button" onClick={()=>{setHidden(true);close()}}>Скрыть до обновления</button></div><button type="button" onClick={reset} disabled={pending} aria-label="Новый диалог"><Plus size={19}/></button><button type="button" onClick={close} aria-label="Закрыть чат"><X size={19}/></button></header>
    <div className={styles.dialog} aria-live="polite" aria-busy={pending}>
     {!messages.length&&<div className={styles.welcome}><Sparkles size={25}/><h2>Привет, я Никс.</h2><p>Помогу с учёбой, кодом и идеями. Что хочешь узнать?</p>{authorized&&<div className={styles.suggestions}>{["Объясни сложную тему","Помоги с кодом","Придумай идею проекта"].map(s=><button type="button" key={s} onClick={()=>{setDraft(s);field.current?.focus()}}>{s}</button>)}</div>}</div>}
     {messages.map(m=><div key={m.id} className={styles.turn}><div className={styles.question}>{m.question}</div>{m.answer&&<div className={styles.answer}><span>NIX</span><AiAnswer content={m.answer} sourceUrls={m.sources.map(s=>s.url)}/></div>}</div>)}
@@ -130,10 +137,10 @@ export function Nix(){
    </div>
    {authorized?<form className={styles.form} onSubmit={ask}>{!consent&&<label className={styles.consent}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Разрешаю передачу вопроса и контекста диалога внешней AI-модели и поисковому сервису при поиске. История сохраняется в аккаунте.</label>}<div className={styles.composer}><textarea ref={field} aria-label="Вопрос Никсу" placeholder="Спроси Никса…" rows={2} maxLength={4000} value={draft} onChange={e=>setDraft(e.target.value)}/>{pending?<button type="button" aria-label="Остановить ответ" onClick={()=>controller.current?.abort()}><Square size={17}/></button>:<button type="submit" disabled={!consent||!draft.trim()} aria-label="Отправить вопрос"><ArrowUp size={20}/></button>}</div><div className={styles.footer}><Link href="/ai" onClick={close}>Полный чат и история</Link><span>ИИ может ошибаться</span></div></form>:<div className={styles.form}><p>Войди в Nexus, чтобы поговорить со мной.</p><Link href="/login" onClick={close}>Войти в аккаунт</Link></div>}
   </section>}
-  <div className={styles.roamer} data-phase={open?"idle":phase} data-docked={!open&&!position} style={!open&&position?{left:position.x,top:position.y}:undefined} onPointerEnter={()=>{hovering.current=true}} onPointerLeave={()=>{hovering.current=false}}>
+  {!hidden&&<div className={styles.roamer} data-phase={open?"idle":phase} data-docked={!open&&!position} style={!open&&position?{left:position.x,top:position.y}:undefined} onPointerEnter={()=>{hovering.current=true}} onPointerLeave={()=>{hovering.current=false}}>
    {!open&&phase!=="idle"&&<span className={styles.rift} aria-hidden="true"/>}
    {!open&&bubble&&<span className={styles.bubble}>{bubble}</span>}
    <button ref={launch} className={styles.launch} type="button" aria-label={open?"Закрыть чат Никса":"Спросить Никса"} aria-expanded={open} onClick={()=>open?close():setOpen(true)}><Mascot thinking={pending}/><span className={styles.name}>{open?"Закрыть":"NIX"}</span></button>
-  </div>
+  </div>}
  </div>;
 }
