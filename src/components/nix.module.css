@@ -6,3 +6,19 @@
 @keyframes nixHover{50%{transform:translateY(-3px)}}@keyframes nixExit{0%{opacity:1;transform:scale(1);clip-path:inset(0)}45%{opacity:.9;transform:scale(.92,1.04) translateX(3px);clip-path:polygon(0 0,100% 0,100% 38%,15% 38%,15% 49%,100% 49%,100% 100%,0 100%)}100%{opacity:0;transform:scale(.04,.85);clip-path:inset(0 46%)}}@keyframes nixEnter{0%{opacity:0;transform:scale(.04,.85);clip-path:inset(0 46%)}40%{opacity:.8;transform:scale(1.05,.95);clip-path:polygon(0 0,100% 0,100% 55%,12% 55%,12% 65%,100% 65%,100% 100%,0 100%)}100%{opacity:1;transform:scale(1);clip-path:inset(0)}}@keyframes nixRift{0%,100%{opacity:0;transform:scaleX(.05) rotate(-12deg)}45%{opacity:1;transform:scaleX(.85) rotate(-12deg)}}@media(prefers-reduced-motion:reduce){.roamer .launch,.roamer .character,.rift{animation:none!important}}
 
 .roamer[data-phase="idle"]{transition:left 1.15s cubic-bezier(.42,0,.25,1),top 1.15s cubic-bezier(.42,0,.25,1)}.roamer[data-phase="in"],.roamer[data-phase="out"]{transition:none}.roamer .mascot{width:84px;height:94px;filter:drop-shadow(0 0 5px #a855f744)}.roamer .launch:hover{transform:none}.header label{display:flex;align-items:center;gap:4px;font-size:10px;color:#c5b8df}.header label input{width:auto}.header>div>button{font-size:10px;text-decoration:underline;padding:2px 0}.rift:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,#eacaff 1px,transparent 2px),radial-gradient(circle at 75% 65%,#c58aff 1px,transparent 2px);background-size:13px 17px;animation:nixDust .48s ease-out both}@keyframes nixDust{from{transform:scale(.4);opacity:1}to{transform:scale(1.7);opacity:0}}@media(prefers-reduced-motion:reduce){.roamer[data-phase="idle"]{transition:none}.rift:before{animation:none}}
+
+/* Lightweight jelly companion: position is driven by the collision-aware animation loop. */
+.roamer[data-phase="idle"]{transition:none}
+.roamer .launch{filter:none}
+.roamer .mascot{filter:drop-shadow(0 3px 8px #ad8aff35)}
+.roamer .name{border:0;background:transparent;color:inherit;text-shadow:0 1px 5px #422b7b;bottom:0}
+.jellyFloat{animation:jellyFloat 3.8s ease-in-out infinite}
+.jellyBody{transform-origin:50px 50px;animation:jellyBreath 3.8s ease-in-out infinite}
+.jellyEyes{transform-origin:50px 48px;animation:jellyBlink 6s infinite}
+.jellyCore{opacity:.55;animation:jellyPulse 3s ease-in-out infinite}
+.mascot[data-thinking="true"] .jellyCore{animation-duration:.65s}
+@keyframes jellyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes jellyBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.035,.965)}}
+@keyframes jellyBlink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}
+@keyframes jellyPulse{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.jellyFloat,.jellyBody,.jellyEyes,.jellyCore{animation:none!important}}
