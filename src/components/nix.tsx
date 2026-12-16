@@ -16,60 +16,61 @@ export function Nix(){
  const authorized=privateRoutes.has(path.split("/")[1]);
  const [open,setOpen]=useState(false);
  const [position,setPosition]=useState<{x:number;y:number}|null>(null);
- const [phase,setPhase]=useState<"idle"|"out"|"in">("idle");
- const [bubble,setBubble]=useState("");
  const [stationary,setStationary]=useState(false);
  const [hidden,setHidden]=useState(false);
  const location=useRef<{x:number;y:number}|null>(null);
  const hovering=useRef(false);
  useEffect(()=>{
   if(open||hidden)return;
-  let alive=true;let hop:ReturnType<typeof setTimeout>;let settle:ReturnType<typeof setTimeout>;let arrival:ReturnType<typeof setTimeout>;let quiet:ReturnType<typeof setTimeout>;
-  const phrases=["Я рядом.","Нужна помощь?","Спроси меня о чём угодно."];
-  let count=0;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  type Point={x:number;y:number};
+  let frame=0,last=0,scan=0,wait=0;
+  let current:Point|null=null,target:Point|null=null;
+  let rects:DOMRect[]=[];
+  const size=84;
   function obstacles(){
-   return Array.from(document.querySelectorAll("a,button,input,textarea,select,label,summary,[role=button],[role=link],[tabindex],[contenteditable=true],iframe,video,audio,[role=dialog],.app-header,.sidebar")).filter(el=>!el.closest("[data-nix-root]")).map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+   const selector="a,button,input,textarea,select,label,summary,[role=button],[role=link],[tabindex],[contenteditable=true],iframe,video,audio,[role=dialog],.app-header,.sidebar,.card,article,main section,nav,p,h1,h2,h3,img,canvas,[data-nix-avoid]";
+   return Array.from(document.querySelectorAll(selector)).filter(el=>!el.closest("[data-nix-root]")).map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight);
   }
-  function safe(p:{x:number;y:number},rects:DOMRect[]){
-   return p.x>=12&&p.y>=100&&p.x+84<=window.innerWidth-12&&p.y+94<=window.innerHeight-20&&!rects.some(r=>p.x-10<r.right&&p.x+94>r.left&&p.y-10<r.bottom&&p.y+104>r.top);
+  function safe(p:Point){
+   return p.x>=8&&p.y>=12&&p.x+size<=window.innerWidth-8&&p.y+94<=window.innerHeight-12&&!rects.some(r=>p.x-8<r.right&&p.x+size+8>r.left&&p.y-8<r.bottom&&p.y+102>r.top);
   }
-  function choose(){
-   const w=window.innerWidth,h=window.innerHeight,rects=obstacles();
-   const targets=Array.from(document.querySelectorAll(".card,main article,main section")).map(el=>el.getBoundingClientRect()).filter(r=>r.width>150&&r.height>55);
-   const spots=targets.flatMap(r=>[{x:r.right+12,y:r.top},{x:r.left-92,y:r.top},{x:r.right-90,y:r.top-100}]);
-   for(let y=110;y<h-110;y+=105){spots.push({x:w-100,y},{x:14,y})}
-   const valid=spots.filter(p=>safe(p,rects));
-   const last=location.current;
-   const distant=valid.filter(p=>!last||Math.hypot(p.x-last.x,p.y-last.y)>120);
-   const pool=distant.length?distant:valid;
+  function clearPath(a:Point,b:Point){
+   const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8));
+   return Array.from({length:steps+1},(_,i)=>({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps})).every(safe);
+  }
+  function choose(from:Point|null){
+   const spots:Point[]=[];
+   for(const el of document.querySelectorAll(".card,main article,main section")){
+    const r=el.getBoundingClientRect();
+    spots.push({x:r.left-98,y:r.top},{x:r.right+14,y:r.top},{x:r.left,y:r.top-110},{x:r.right-84,y:r.bottom+14});
+   }
+   for(let y=16;y<window.innerHeight-100;y+=42)for(let x=10;x<window.innerWidth-84;x+=42)spots.push({x,y});
+   const valid=spots.filter(p=>safe(p)&&(!from||Math.hypot(p.x-from.x,p.y-from.y)>35&&clearPath(from,p)));
+   const nearby=from?valid.filter(p=>Math.hypot(p.x-from.x,p.y-from.y)<240):valid;
+   const pool=nearby.length?nearby:valid;
    return pool[Math.floor(Math.random()*pool.length)]||null;
   }
-  function place(p:{x:number;y:number}|null){location.current=p;setPosition(p)}
-  function move(){
-   if(!alive)return;
-   if(stationary||document.hidden||hovering.current||document.activeElement===launch.current||reduced.matches){hop=setTimeout(move,5000);return}
-   const next=choose();
-   const from=location.current;
-   const rects=obstacles();
-   if(next&&from&&count++%3!==0&&Array.from({length:25},(_,i)=>({x:from.x+(next.x-from.x)*i/24,y:from.y+(next.y-from.y)*i/24})).every(p=>safe(p,rects))){
-    setBubble("");setPhase("idle");place(next);
-   }else if(next){
-    setBubble("");setPhase("out");
-    arrival=setTimeout(()=>{if(!alive)return;place(safe(next,obstacles())?next:choose());setPhase("in");settle=setTimeout(()=>{setPhase("idle");if(count%3===0&&location.current&&safe({x:location.current.x,y:location.current.y-48},obstacles())){setBubble(phrases[count%phrases.length]);quiet=setTimeout(()=>setBubble(""),3500)}},480)},420);
+  function place(p:Point|null){current=p;location.current=p;setPosition(p)}
+  function tick(now:number){
+   const dt=Math.min(50,now-(last||now));last=now;
+   if(!document.hidden){
+    if(now-scan>180||!scan){rects=obstacles();scan=now;if(current&&!safe(current)){target=null;place(null)}if(target&&current&&!clearPath(current,target))target=null;}
+    if(!current){place(choose(null));wait=now+500;}
+    if(current&&!stationary&&!reduced.matches&&!hovering.current&&document.activeElement!==launch.current&&now>=wait){
+     if(!target)target=choose(current);
+     if(target){const distance=Math.hypot(target.x-current.x,target.y-current.y);const step=Math.min(distance,dt*.035);
+      const next=distance<.5?target:{x:current.x+(target.x-current.x)*step/distance,y:current.y+(target.y-current.y)*step/distance};
+      if(safe(next)){place(next);if(distance<.5){target=null;wait=now+250}}else{target=null;place(null)}
+     }else wait=now+800;
+    }
    }
-   hop=setTimeout(move,12000+Math.random()*8000);
+   frame=requestAnimationFrame(tick);
   }
-  function validate(){
-   const actual=launch.current?.getBoundingClientRect();
-   if(location.current&&(!safe(location.current,obstacles())||(actual&&!safe({x:actual.left,y:actual.top},obstacles())))){clearTimeout(arrival);clearTimeout(settle);place(choose());setPhase("idle");setBubble("")}
-   else if(!location.current){place(choose())}
-  }
-  const initial=setTimeout(()=>{place(choose());setPhase("idle");setBubble("")},0);
-  window.addEventListener("resize",validate);window.addEventListener("scroll",validate,{passive:true,capture:true});
-  const watch=setInterval(()=>{if(!document.hidden)validate()},100);
-  hop=setTimeout(move,8000);
-  return()=>{alive=false;clearTimeout(initial);clearTimeout(hop);clearTimeout(settle);clearTimeout(arrival);clearTimeout(quiet);clearInterval(watch);window.removeEventListener("resize",validate);window.removeEventListener("scroll",validate,true)};
+  function invalidate(){scan=0;rects=obstacles();if(current&&!safe(current)){target=null;place(null)}}
+  window.addEventListener("resize",invalidate);window.addEventListener("scroll",invalidate,{passive:true,capture:true});
+  frame=requestAnimationFrame(tick);
+  return()=>{cancelAnimationFrame(frame);window.removeEventListener("resize",invalidate);window.removeEventListener("scroll",invalidate,true)};
  },[open,path,stationary,hidden]);
  const [draft,setDraft]=useState("");
  const [consent,setConsent]=useState(false);
@@ -120,9 +121,7 @@ export function Nix(){
    </div>
    {authorized?<form className={styles.form} onSubmit={ask}>{!consent&&<label className={styles.consent}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Разрешаю передачу вопроса и контекста диалога внешней AI-модели и поисковому сервису при поиске. История сохраняется в аккаунте.</label>}<div className={styles.composer}><textarea ref={field} aria-label="Вопрос Никсу" placeholder="Спроси Никса…" rows={2} maxLength={4000} value={draft} onChange={e=>setDraft(e.target.value)}/>{pending?<button type="button" aria-label="Остановить ответ" onClick={()=>controller.current?.abort()}><Square size={17}/></button>:<button type="submit" disabled={!consent||!draft.trim()} aria-label="Отправить вопрос"><ArrowUp size={20}/></button>}</div><div className={styles.footer}><Link href="/ai" onClick={close}>Полный чат и история</Link><span>ИИ может ошибаться</span></div></form>:<div className={styles.form}><p>Войди в Nexus, чтобы поговорить со мной.</p><Link href="/login" onClick={close}>Войти в аккаунт</Link></div>}
   </section>}
-  {!hidden&&<div className={styles.roamer} data-phase={open?"idle":phase} data-docked={!open&&!position} style={!open&&position?{left:position.x,top:position.y}:undefined} onPointerEnter={()=>{hovering.current=true}} onPointerLeave={()=>{hovering.current=false}}>
-   {!open&&phase!=="idle"&&<span className={styles.rift} aria-hidden="true"/>}
-   {!open&&bubble&&<span className={styles.bubble}>{bubble}</span>}
+  {!hidden&&<div className={styles.roamer} data-phase="idle" data-docked={!open&&!position} style={!open&&position?{left:position.x,top:position.y}:undefined} onPointerEnter={()=>{hovering.current=true}} onPointerLeave={()=>{hovering.current=false}}>
    <button ref={launch} className={styles.launch} type="button" aria-label={open?"Закрыть чат Никса":"Спросить Никса"} aria-expanded={open} onClick={()=>open?close():setOpen(true)}><Mascot thinking={pending}/><span className={styles.name}>{open?"Закрыть":"NIX"}</span></button>
   </div>}
  </div>;
