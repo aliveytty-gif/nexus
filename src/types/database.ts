@@ -217,6 +217,12 @@ export type Database = {
           },
         ];
       };
+      post_upload_states: {
+        Row: { path: string; uploaded_at: string; state: "pending" | "published" | "expired" };
+        Insert: { path: string; uploaded_at: string; state: "pending" | "published" | "expired" };
+        Update: { path?: string; uploaded_at?: string; state?: "pending" | "published" | "expired" };
+        Relationships: [];
+      };
       post_likes: {
         Row: { post_id: string; user_id: string; created_at: string };
         Insert: { post_id: string; user_id: string; created_at?: string };
@@ -534,6 +540,11 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: AiFunctions & {
+      list_expired_post_uploads: {
+        Args: Record<PropertyKey, never>;
+        Returns: { object_id: string }[];
+      };
+      claim_expired_post_upload: { Args: { p_object_id: string }; Returns: string | null };
       get_storage_upload_block: {
         Args: { p_file_bytes: number };
         Returns: "count" | "bytes" | null;
