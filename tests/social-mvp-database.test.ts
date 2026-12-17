@@ -66,6 +66,7 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
     await db.exec(`
       create role anon nologin;
       create role authenticated nologin;
+      create role service_role nologin bypassrls;
       create schema auth;
       create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}');
       create function auth.uid() returns uuid language sql stable as $$
@@ -76,12 +77,13 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
       create schema storage;
       create table storage.buckets (
         id text primary key, name text, public boolean,
-        file_size_limit bigint, allowed_mime_types text[]
+        file_size_limit bigint, allowed_mime_types text[], versioning_status text
       );
       create table storage.objects (
         id uuid primary key default gen_random_uuid(),
         bucket_id text references storage.buckets(id), name text, metadata jsonb,
         owner_id text, version text,
+        created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
         unique (bucket_id, name)
       );
       alter table storage.objects enable row level security;
@@ -648,6 +650,149 @@ describe("Social MVP PostgreSQL permissions", { concurrency: false }, () => {
       await asUser(null, async () => {
         await assert.rejects(() => db.query("select public.get_storage_upload_block(1)"), { code: "42501" });
       }, "anon");
+    });
+  });
+
+  describe("Expired post uploads", () => {
+    const postFile = (name: string) => media(name, "text/plain", "post-files");
+    const legacyDraft = postFile("legacy-cleanup-draft.txt");
+    const legacyPublished = postFile("legacy-cleanup-published.txt");
+    let legacyDraftId: string;
+    let legacyPublishedId: string;
+    let messageFileId: string;
+
+    async function recordFile(
+      file: Attachment, { days = 0, bucket = "post-files", finalized = true } = {},
+    ) {
+      const { rows } = await db.query<{ id: string }>(
+        `insert into storage.objects (owner_id, bucket_id, name, version, metadata, created_at, updated_at)
+         values ($1, $2, $3, 'v1', $4, now() - $5::integer * interval '1 day',
+           now() - $5::integer * interval '1 day') returning id`,
+        [ALICE, bucket, file.path, finalized ? { mimetype: file.type, size: file.size } : {}, days],
+      );
+      return rows[0].id;
+    }
+
+    function ageUpload(file: Attachment) {
+      return db.query("update public.post_upload_states set uploaded_at = now() - interval '8 days' where path = $1", [file.path]);
+    }
+
+    async function uploadState(file: Attachment) {
+      const { rows } = await db.query<{ state: string }>("select state from public.post_upload_states where path = $1", [file.path]);
+      return rows[0]?.state;
+    }
+
+    async function candidates() {
+      const { rows } = await asUser(null, () => db.query<{ object_id: string }>(
+        "select object_id from public.list_expired_post_uploads()",
+      ), "service_role");
+      return rows.map(({ object_id }) => object_id);
+    }
+
+    async function claim(id: string) {
+      const { rows } = await asUser(null, () => db.query<{ path: string | null }>(
+        "select public.claim_expired_post_upload($1) as path", [id],
+      ), "service_role");
+      return rows[0].path;
+    }
+
+    before(async () => {
+      await asUser(ALICE, async () => {
+        legacyDraftId = await recordFile(legacyDraft, { days: 8 });
+        legacyPublishedId = await recordFile(legacyPublished, { days: 8 });
+        messageFileId = await recordFile(media("old-message.txt", "text/plain"), { days: 8, bucket: "message-files" });
+        await publishMedia([legacyPublished]);
+      });
+      await db.exec(await readFile(new URL("../supabase/migrations/202612170001_expired_post_uploads.sql", import.meta.url), "utf8"));
+    });
+
+    it("lists only old unpublished post objects without changing their state", async () => {
+      const fresh = postFile("fresh-upload.txt");
+      const incomplete = postFile("incomplete-upload.txt");
+      const [freshId, incompleteId] = await asUser(ALICE, async () => [
+        await recordFile(fresh, { days: 8 }),
+        await recordFile(incomplete, { days: 8, finalized: false }),
+      ]);
+      assert.equal(await uploadState(fresh), "pending");
+      assert.equal(await uploadState(incomplete), undefined);
+      assert.deepEqual(await candidates(), [legacyDraftId]);
+      assert.equal(await uploadState(legacyDraft), undefined);
+      for (const id of [legacyPublishedId, messageFileId, freshId, incompleteId]) {
+        assert.equal(await claim(id), null);
+      }
+
+      await db.query("update storage.objects set metadata = $1 where id = $2",
+        [{ mimetype: incomplete.type, size: incomplete.size }, incompleteId]);
+      assert.equal(await uploadState(incomplete), "pending");
+      assert.equal(await claim(incompleteId), null);
+      assert.equal(await claim(legacyDraftId), legacyDraft.path);
+      assert.equal(await uploadState(legacyDraft), "expired");
+    });
+
+    it("protects a file that was published after the candidate list was read", async () => {
+      const file = postFile("published-first.txt");
+      const id = await asUser(ALICE, () => recordFile(file));
+      await ageUpload(file);
+      assert.ok((await candidates()).includes(id));
+      const published = await asUser(ALICE, () => publishMedia([file]));
+      assert.deepEqual(published.rows[0].attachments, [file]);
+      assert.equal(await uploadState(file), "published");
+      assert.equal(await claim(id), null);
+      assert.ok(!(await candidates()).includes(id));
+    });
+
+    it("skips a previously listed object when bucket versioning is active or suspended", async () => {
+      const file = postFile("versioning-during-cleanup.txt");
+      const id = await asUser(ALICE, () => recordFile(file));
+      await ageUpload(file);
+      assert.ok((await candidates()).includes(id));
+
+      try {
+        for (const status of ["ENABLED", "SUSPENDED"]) {
+          await db.query("update storage.buckets set versioning_status = $1 where id = 'post-files'", [status]);
+          assert.ok(!(await candidates()).includes(id));
+          assert.equal(await claim(id), null);
+          assert.equal(await uploadState(file), "pending");
+        }
+      } finally {
+        await db.query("update storage.buckets set versioning_status = null where id = 'post-files'");
+      }
+    });
+
+    it("blocks publishing and reusing a claimed path, and lets cleanup retry", async () => {
+      const companion = postFile("a-cleanup-companion.txt");
+      const file = postFile("z-claimed-first.txt");
+      const id = await asUser(ALICE, async () => {
+        await recordFile(companion);
+        return recordFile(file);
+      });
+      await ageUpload(file);
+      assert.equal(await claim(id), file.path);
+      assert.equal(await claim(id), file.path);
+      assert.ok((await candidates()).includes(id));
+      await asUser(ALICE, async () => {
+        await assert.rejects(() => publishMedia([companion, file]), { code: "PT410" });
+      });
+      assert.equal(await uploadState(companion), "pending");
+      assert.equal(await uploadState(file), "expired");
+
+      // The fixture only emulates the metadata row removed by the Storage API.
+      await db.query("delete from storage.objects where id = $1", [id]);
+      assert.equal(await claim(id), null);
+      await asUser(ALICE, async () => {
+        await assert.rejects(() => recordFile(file), { code: "PT410" });
+      });
+      assert.ok(!(await candidates()).includes(id));
+    });
+
+    it("denies regular callers access to the marker table and the cleanup RPCs", async () => {
+      for (const [user, role] of [[ALICE, "authenticated"], [null, "anon"]] as const) {
+        await asUser(user, async () => {
+          await assert.rejects(() => db.query("select * from public.post_upload_states"), { code: "42501" });
+          await assert.rejects(() => db.query("select * from public.list_expired_post_uploads()"), { code: "42501" });
+          await assert.rejects(() => db.query("select public.claim_expired_post_upload($1)", [legacyDraftId]), { code: "42501" });
+        }, role);
+      }
     });
   });
 });

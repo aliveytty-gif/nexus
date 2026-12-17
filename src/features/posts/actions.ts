@@ -82,6 +82,7 @@ export async function createPostAction(
     .select("id")
     .single();
   if (error?.code === "PT429") return { content: result.content, error: publishLimitError };
+  if (error?.code === "PT410") return { content: result.content, error: "Срок хранения вложения истёк. Прикрепите файл заново." };
   if (error)
     return {
       content: result.content,
